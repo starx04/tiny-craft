@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pasiflora 🪻</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Pirata+One&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: #05020c;
+      color: #f5f2f7;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    .ax-corner {
+      position: fixed;
+      top: 18px;
+      right: 22px;
+      z-index: 3;
+      font-family: 'Pirata One', serif;
+      font-size: 1.75rem;
+      letter-spacing: 2px;
+      color: #2dd4bf;
+      background: rgba(12, 24, 28, 0.62);
+      border: 1px solid rgba(45, 212, 191, 0.35);
+      padding: 6px 16px;
+      border-radius: 12px;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      text-shadow: 0 0 14px rgba(45, 212, 191, 0.65);
+      user-select: none;
+      pointer-events: none;
+    }
+
+    .card {
+      position: relative;
+      z-index: 2;
+      max-width: 420px;
+      width: 90%;
+      padding: 28px 24px;
+      background: rgba(20, 12, 34, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 20px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+      transition: opacity 0.6s ease, transform 0.6s ease, visibility 0.6s;
+    }
+
+    .card.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transform: translateY(18px) scale(0.96);
+    }
+
+    .tag {
+      display: inline-block;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      color: #d8b4fe;
+      background: rgba(192, 132, 252, 0.16);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+      letter-spacing: 0.5px;
+    }
+
+    h1 {
+      font-size: 1.35rem;
+      font-weight: 600;
+      line-height: 1.45;
+      margin-bottom: 22px;
+      color: #ffffff;
+    }
+
+    .start-btn {
+      width: 100%;
+      padding: 13px 20px;
+      border: none;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 600;
+      color: #ffffff;
+      background: linear-gradient(135deg, #a21caf, #6d28d9);
+      cursor: pointer;
+      box-shadow: 0 8px 25px rgba(147, 51, 234, 0.4);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .start-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 30px rgba(147, 51, 234, 0.55);
+    }
+
+    .hud {
+      position: fixed;
+      bottom: 24px;
+      z-index: 2;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.6s ease, visibility 0.6s;
+    }
+
+    .hud.visible {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .hud-btn {
+      background: rgba(20, 15, 28, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #f5f2f7;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: background 0.2s ease;
+    }
+
+    .hud-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+    }
+  </style>
+  <script src="nav.js" defer></script>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div class="ax-corner">&lt; ax /&gt;</div>
+
+  <div class="card" id="introCard">
+    <span class="tag">&lt; detallito /&gt;</span>
+    <h1>"Hay flores que solo se abren de noche. Esta la hice para ti"</h1>
+    <button class="start-btn" id="startBtn">Ver flor ✨</button>
+  </div>
+
+  <div class="hud" id="hud">
+    <button class="hud-btn" id="replayBtn">Repetir animación</button>
+  </div>
+
+  <script>
+    const TEXTO_FINAL = 'Para ti 🪻';
+
+    // Segundos en que empieza y termina cada etapa
+    const ETAPAS = {
+      raices: [0.3, 3.0],
+      tallo: [1.2, 3.6],
+      enredaderas: [1.8, 4.8],
+      florGrande: [3.4, 5.8],
+      aurora: [3.6, 7.0],
+      colgantes: [4.6, 6.0],
+      floresChicas: [5.0, 6.8],
+      fin: 7.2
+    };
+
+    const TAU = Math.PI * 2;
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
+    const introCard = document.getElementById('introCard');
+    const hud = document.getElementById('hud');
+    const menosMovimiento = matchMedia('(prefers-reduced-motion: reduce)');
+
+    let width, height, dpr, escena;
+    let isRunning = false;
+    let startTime = 0;
+
+    // ---------- Utilidades ----------
+    const clamp01 = (v) => Math.min(1, Math.max(0, v));
+    const tramo = (t, [a, b]) => clamp01((t - a) / (b - a));
+    const suave = (p) => 1 - Math.pow(1 - p, 3);
+
+    // Azar con semilla: la escena sale igual aunque cambie el tamaño de ventana
+    function crearAzar(semilla) {
+      return () => {
+        semilla = (semilla + 0x6d2b79f5) | 0;
+        let r = Math.imul(semilla ^ (semilla >>> 15), 1 | semilla);
+        r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+        return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function crearLienzo(w, h) {
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.ceil(w));
+      c.height = Math.max(1, Math.ceil(h));
+      return c;
+    }
+
+    // Punto de luz prerenderizado: mucho más barato que usar shadowBlur
+    function crearBrillo(rgb) {
+      const c = crearLienzo(32, 32);
+      const g = c.getContext('2d');
+      const grad = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+      grad.addColorStop(0, 'rgba(255,255,255,1)');
+      grad.addColorStop(0.18, `rgba(${rgb},0.95)`);
+      grad.addColorStop(0.45, `rgba(${rgb},0.25)`);
+      grad.addColorStop(1, `rgba(${rgb},0)`);
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 32, 32);
+      return c;
+    }
+
+    const BRILLOS = {
+      indigo: crearBrillo('91,60,230'),
+      violeta: crearBrillo('147,51,234'),
+      lila: crearBrillo('192,132,252'),
+      magenta: crearBrillo('226,60,240'),
+      blanco: crearBrillo('240,225,255')
+    };
+
+    function punto(g, brillo, x, y, r, alpha) {
+      g.globalAlpha = alpha;
+      g.drawImage(BRILLOS[brillo], x - r, y - r, r * 2, r * 2);
+    }
+
+    // ---------- Flor (se dibuja una vez y se reutiliza) ----------
+    const anchoPetalo = (u) => Math.pow(Math.sin(Math.PI * Math.pow(u, 0.8)), 0.9);
+
+    function crearPetalo(R, medioAncho, azar) {
+      const pad = 6;
+      const c = crearLienzo((R + pad * 2) * dpr, (medioAncho + pad) * 2 * dpr);
+      const g = c.getContext('2d');
+      g.scale(dpr, dpr);
+      g.translate(pad, medioAncho + pad);
+
+      g.beginPath();
+      g.moveTo(0, 0);
+      for (let i = 1; i <= 40; i++) g.lineTo((i / 40) * R, anchoPetalo(i / 40) * medioAncho);
+      for (let i = 39; i >= 0; i--) g.lineTo((i / 40) * R, -anchoPetalo(i / 40) * medioAncho);
+      const base = g.createLinearGradient(0, 0, R, 0);
+      base.addColorStop(0, 'rgba(45,8,90,0.95)');
+      base.addColorStop(1, 'rgba(105,50,165,0.8)');
+      g.fillStyle = base;
+      g.fill();
+
+      g.globalCompositeOperation = 'lighter';
+      const total = Math.round(R * 7);
+      for (let i = 0; i < total; i++) {
+        const u = 0.08 + azar() * 0.92;
+        let v = azar() * 2 - 1;
+        const tipo = azar();
+        if (tipo < 0.3) v = Math.sign(v) * (0.9 + azar() * 0.1);            // borde
+        else if (tipo < 0.6) v = Math.round(v * 3) / 3 + (azar() - 0.5) * 0.07; // nervaduras
+        const claro = azar() < 0.2 + u * 0.6;
+        punto(g, claro ? 'blanco' : 'lila', u * R, v * anchoPetalo(u) * medioAncho,
+          0.8 + azar() * 1.5, 0.3 + azar() * 0.6);
+      }
+      return { lienzo: c, x: -pad, y: -(medioAncho + pad), w: c.width / dpr, h: c.height / dpr };
+    }
+
+    function crearCorona(R, azar) {
+      const lado = R * 1.9;
+      const c = crearLienzo(lado * dpr, lado * dpr);
+      const g = c.getContext('2d');
+      g.scale(dpr, dpr);
+      g.translate(lado / 2, lado / 2);
+      g.globalCompositeOperation = 'lighter';
+      g.lineCap = 'round';
+
+      // Filamentos rizados
+      const total = Math.round(Math.min(420, 150 + R * 1.6));
+      for (let i = 0; i < total; i++) {
+        const a = (i / total) * TAU + (azar() - 0.5) * 0.05;
+        const r0 = R * 0.24;
+        const r1 = R * (0.5 + azar() * 0.38);
+        const curva = (azar() - 0.5) * 0.3;
+        const punta = a + curva * (0.4 + azar());
+        const grad = g.createRadialGradient(0, 0, r0, 0, 0, r1);
+        grad.addColorStop(0, 'rgba(217,70,239,0.75)');
+        grad.addColorStop(0.45, 'rgba(245,215,255,0.65)');
+        grad.addColorStop(1, 'rgba(168,85,247,0.45)');
+        g.strokeStyle = grad;
+        g.lineWidth = 0.5 + azar() * 0.6;
+        g.beginPath();
+        g.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
+        g.quadraticCurveTo(
+          Math.cos(a - curva * 0.7) * r1 * 0.7, Math.sin(a - curva * 0.7) * r1 * 0.7,
+          Math.cos(punta) * r1, Math.sin(punta) * r1
+        );
+        g.stroke();
+      }
+
+      // Disco central
+      g.globalCompositeOperation = 'source-over';
+      const disco = g.createRadialGradient(0, 0, 0, 0, 0, R * 0.31);
+      disco.addColorStop(0, 'rgba(70,10,110,1)');
+      disco.addColorStop(0.75, 'rgba(38,4,72,0.95)');
+      disco.addColorStop(1, 'rgba(38,4,72,0)');
+      g.fillStyle = disco;
+      g.beginPath();
+      g.arc(0, 0, R * 0.31, 0, TAU);
+      g.fill();
+
+      g.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < R * 5; i++) {
+        const enAro = azar() < 0.5;
+        const r = enAro ? R * (0.25 + azar() * 0.04) : R * 0.25 * Math.sqrt(azar());
+        const a = azar() * TAU;
+        punto(g, enAro ? 'magenta' : 'violeta', Math.cos(a) * r, Math.sin(a) * r,
+          0.8 + azar() * 1.4, 0.4 + azar() * 0.5);
+      }
+
+      // Cinco anteras y tres estigmas, como en la pasiflora real
+      g.globalCompositeOperation = 'source-over';
+      g.globalAlpha = 1;
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * TAU - Math.PI / 2;
+        g.save();
+        g.rotate(a);
+        g.strokeStyle = '#c084fc';
+        g.lineWidth = Math.max(0.8, R * 0.014);
+        g.beginPath();
+        g.moveTo(0, 0);
+        g.lineTo(R * 0.15, 0);
+        g.stroke();
+        g.fillStyle = '#f5e08a';
+        g.beginPath();
+        g.ellipse(R * 0.16, 0, R * 0.02, R * 0.048, 0, 0, TAU);
+        g.fill();
+        g.restore();
+      }
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * TAU + 0.5;
+        g.strokeStyle = '#f0abfc';
+        g.lineWidth = Math.max(0.8, R * 0.018);
+        g.beginPath();
+        g.moveTo(0, 0);
+        g.lineTo(Math.cos(a) * R * 0.085, Math.sin(a) * R * 0.085);
+        g.stroke();
+        g.fillStyle = '#fae8ff';
+        g.beginPath();
+        g.arc(Math.cos(a) * R * 0.09, Math.sin(a) * R * 0.09, R * 0.021, 0, TAU);
+        g.fill();
+      }
+      return { lienzo: c, lado };
+    }
+
+    function dibujarFlor(flor, x, y, R, p, giro, t) {
+      if (p <= 0) return;
+      const k = R / flor.R;
+      ctx.save();
+      ctx.translate(x, y);
+
+      ctx.globalCompositeOperation = 'lighter';
+      const halo = R * (1.75 + Math.sin(t * 1.6) * 0.08);
+      ctx.globalAlpha = 0.34 * p;
+      ctx.drawImage(flor.halo, -halo, -halo, halo * 2, halo * 2);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.scale(k, k);
+      ctx.rotate(giro);
+
+      // Primero los 5 de atrás, luego los 5 de adelante
+      for (let i = 0; i < 10; i++) {
+        const abierto = suave(clamp01(p * 1.7 - i * 0.07));
+        if (abierto <= 0) continue;
+        const pet = flor.petalos[i % flor.petalos.length];
+        const capa = i < 5 ? 0 : 0.5;
+        ctx.save();
+        ctx.rotate(((i % 5) + capa) / 5 * TAU - Math.PI / 2 + (1 - abierto) * 0.9);
+        const respira = 1 + Math.sin(t * 1.1 + i) * 0.012;
+        ctx.scale(abierto * respira, (0.25 + 0.75 * abierto) * abierto);
+        ctx.globalAlpha = abierto;
+        ctx.drawImage(pet.lienzo, pet.x, pet.y, pet.w, pet.h);
+        ctx.restore();
+      }
+
+      const corona = suave(clamp01((p - 0.35) / 0.65));
+      if (corona > 0) {
+        ctx.save();
+        ctx.rotate((1 - corona) * -1.2 + Math.sin(t * 0.5) * 0.02);
+        ctx.scale(corona, corona);
+        ctx.globalAlpha = corona;
+        ctx.drawImage(flor.corona.lienzo, -flor.corona.lado / 2, -flor.corona.lado / 2,
+          flor.corona.lado, flor.corona.lado);
+        ctx.restore();
+      }
+
+      if (p >= 1) {
+        ctx.globalCompositeOperation = 'lighter';
+        for (const d of flor.destellos) {
+          const b = Math.pow(Math.max(0, Math.sin(t * d.vel + d.fase)), 6);
+          if (b > 0.03) punto(ctx, 'blanco', d.x, d.y, d.r / Math.sqrt(k), b);
+        }
+      }
+      ctx.restore();
+    }
+
+    // ---------- Construcción de la escena ----------
+    function construir() {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+
+      const azar = crearAzar(2024);
+      const cx = width / 2;
+      const W = Math.min(width, height * 1.25);
+      const suelo = height * 0.8;
+      const R = Math.min(W * 0.25, height * 0.2);
+      const fijos = [];   // puntos que nacen una vez y ya no se mueven
+
+      // Raíces y ramas
+      const [r0, r1] = ETAPAS.raices;
+      function rama(x, y, ang, largo, nivel, t0) {
+        const pasos = Math.max(4, Math.round(largo / 2.6));
+        const dur = (r1 - r0) * 0.3;
+        const inicio = ang;
+        for (let i = 0; i < pasos; i++) {
+          ang += (azar() - 0.5) * 0.42 + (inicio - ang) * 0.12;
+          x += Math.cos(ang) * 2.6;
+          y += Math.sin(ang) * 2.6;
+          const t = t0 + (i / pasos) * dur;
+          fijos.push({
+            t, x: x + (azar() - 0.5) * 1.6, y: y + (azar() - 0.5) * 1.6,
+            r: Math.max(1.3, 3.2 - nivel * 0.55) * (0.7 + azar() * 0.6),
+            a: 0.35 + azar() * 0.45,
+            c: azar() < 0.12 ? 'lila' : azar() < 0.5 ? 'violeta' : 'indigo'
+          });
+          if (nivel < 4 && i > 3 && azar() < 0.05) {
+            rama(x, y, ang + (azar() < 0.5 ? -1 : 1) * (0.35 + azar() * 0.6),
+              largo * (0.35 + azar() * 0.25), nivel + 1, t);
+          }
+        }
+      }
+      for (let i = 0; i < 5; i++) {
+        const elev = 0.08 + i * 0.17;
+        const largo = W * (0.4 - i * 0.055);
+        rama(cx, suelo, -elev, largo * (0.85 + azar() * 0.2), 0, r0);
+        rama(cx, suelo, Math.PI + elev, largo * (0.85 + azar() * 0.2), 0, r0);
+      }
+
+      // Enredaderas laterales en arco
+      const techo = Math.max(84, height * 0.11);
+      const [e0, e1] = ETAPAS.enredaderas;
+      const enArco = (lado, s) => {
+        const P = [[0.37, suelo + 4], [0.52, height * 0.55], [0.5, techo], [0.2, techo]];
+        const q = 1 - s;
+        const f = [q * q * q, 3 * q * q * s, 3 * q * s * s, s * s * s];
+        return {
+          x: cx + lado * W * f.reduce((n, k, i) => n + k * P[i][0], 0),
+          y: f.reduce((n, k, i) => n + k * P[i][1], 0)
+        };
+      };
+      for (const lado of [-1, 1]) {
+        const N = Math.round(height * 0.5);
+        for (let i = 0; i < N; i++) {
+          const s = i / N;
+          const p = enArco(lado, s);
+          const t = e0 + s * (e1 - e0);
+          for (let h = 0; h < 2; h++) {
+            const off = Math.sin(s * 46 + h * Math.PI) * 4;
+            fijos.push({
+              t, x: p.x + off, y: p.y + off * 0.5, r: 1.6 + azar() * 1.4,
+              a: 0.5 + azar() * 0.45, c: h ? 'violeta' : azar() < 0.25 ? 'magenta' : 'lila'
+            });
+          }
+          // Hojas de tres lóbulos
+          if (i % Math.round(N / 11) === 4) {
+            const dir = -Math.PI / 2 + (azar() - 0.5) * 2.4;
+            const largo = W * (0.03 + azar() * 0.022);
+            for (const giro of [-0.75, 0, 0.75]) {
+              for (let j = 0; j < 34; j++) {
+                const u = azar();
+                const v = (azar() < 0.5 ? -1 : 1) * Math.sin(u * Math.PI) * largo * 0.15;
+                const l = u * largo * (giro ? 0.75 : 1);
+                const a = dir + giro;
+                fijos.push({
+                  t: t + 0.2 + u * 0.4,
+                  x: p.x + Math.cos(a) * l - Math.sin(a) * v,
+                  y: p.y + Math.sin(a) * l + Math.cos(a) * v,
+                  r: 1.1 + azar(), a: 0.5, c: azar() < 0.5 ? 'violeta' : 'lila'
+                });
+              }
+            }
+          }
+        }
+      }
+      fijos.sort((a, b) => a.t - b.t);
+
+      // Flor
+      const halo = crearLienzo(256, 256);
+      const hg = halo.getContext('2d');
+      const grad = hg.createRadialGradient(128, 128, 0, 128, 128, 128);
+      grad.addColorStop(0, 'rgba(192,60,255,0.9)');
+      grad.addColorStop(0.5, 'rgba(126,34,206,0.35)');
+      grad.addColorStop(1, 'rgba(88,28,135,0)');
+      hg.fillStyle = grad;
+      hg.fillRect(0, 0, 256, 256);
+
+      const flor = {
+        R, halo,
+        petalos: [0, 1, 2].map(() => crearPetalo(R, R * 0.2, azar)),
+        corona: crearCorona(R, azar),
+        destellos: Array.from({ length: 45 }, () => {
+          const a = azar() * TAU;
+          const r = R * (0.2 + azar() * 0.7);
+          return {
+            x: Math.cos(a) * r, y: Math.sin(a) * r, r: 2 + azar() * 3.5,
+            vel: 0.6 + azar() * 1.4, fase: azar() * TAU
+          };
+        })
+      };
+
+      const capa = crearLienzo(canvas.width, canvas.height);
+      const capaCtx = capa.getContext('2d');
+      capaCtx.scale(dpr, dpr);
+      capaCtx.globalCompositeOperation = 'lighter';
+
+      escena = {
+        cx, W, suelo, R, flor, fijos, capa, capaCtx, nacidos: 0,
+        cabeza: { x: cx - W * 0.03, y: height * 0.42 },
+        colgantes: [
+          { ...enArco(-1, 0.9), largo: height * 0.1, flor: R * 0.34 },
+          { ...enArco(1, 0.88), largo: height * 0.13 },
+          { ...enArco(1, 0.72), largo: height * 0.08 },
+          { ...enArco(-1, 0.66), largo: height * 0.07 }
+        ].map((c, i) => ({ ...c, fase: i * 1.7 })),
+        chicas: [
+          { ...enArco(1, 0.47), R: R * 0.4, giro: 0.3 },
+          { x: cx + W * 0.22, y: suelo - height * 0.16, R: R * 0.3, giro: 0.7, tallo: true },
+          { ...enArco(-1, 0.3), R: R * 0.26, giro: 1 }
+        ],
+        estrellas: Array.from({ length: Math.min(190, Math.round(width * height / 7000)) }, () => ({
+          x: azar() * width, y: azar() * height, r: 1 + azar() * 2.2,
+          vel: 0.4 + azar() * 1.6, fase: azar() * TAU, sube: 2 + azar() * 6
+        })),
+        ondas: Array.from({ length: 5 }, (_, i) => ({
+          x: cx + (azar() - 0.5) * W * 0.75, y: suelo + height * (0.03 + azar() * 0.09),
+          fase: i / 5, r: W * (0.05 + azar() * 0.05)
+        }))
+      };
+    }
+
+    // ---------- Fondo ----------
+    const AUR_W = 160, AUR_H = 90;
+    const aurora = crearLienzo(AUR_W, AUR_H);
+    const auroraCtx = aurora.getContext('2d');
+    const tiraAurora = crearLienzo(1, 64);
+    {
+      const g = tiraAurora.getContext('2d');
+      const grad = g.createLinearGradient(0, 0, 0, 64);
+      grad.addColorStop(0, 'rgba(76,29,149,0)');
+      grad.addColorStop(0.5, 'rgba(126,34,206,0.45)');
+      grad.addColorStop(0.88, 'rgba(217,50,240,0.95)');
+      grad.addColorStop(1, 'rgba(217,50,240,0)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 1, 64);
+    }
+
+    function dibujarFondo(t, intensidad) {
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = '#05020c';
+      ctx.fillRect(0, 0, width, height);
+
+      auroraCtx.clearRect(0, 0, AUR_W, AUR_H);
+      for (let x = 0; x < AUR_W; x++) {
+        const u = x / AUR_W;
+        const base = AUR_H * (0.5 + 0.07 * Math.sin(u * 5 + t * 0.16) + 0.04 * Math.sin(u * 11 - t * 0.23));
+        const rayos = 0.55 + 0.25 * Math.sin(u * 34 + t * 0.5) + 0.2 * Math.sin(u * 71 - t * 0.35);
+        const masa = 0.45 + 0.55 * Math.pow(Math.sin(u * 3.4 + 0.5 + t * 0.07), 2);
+        const alto = AUR_H * (0.3 + 0.2 * rayos);
+        auroraCtx.globalAlpha = clamp01(rayos * masa * 0.85);
+        auroraCtx.drawImage(tiraAurora, x, base - alto, 1, alto);
+      }
+      ctx.globalAlpha = intensidad * 0.8;
+      ctx.drawImage(aurora, 0, 0, width, height);
+
+      // Colinas
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#070310';
+      ctx.beginPath();
+      ctx.moveTo(0, height);
+      for (let i = 0; i <= 40; i++) {
+        const u = i / 40;
+        ctx.lineTo(u * width, height * (0.55 + 0.035 * Math.sin(u * 7 + 1) + 0.015 * Math.sin(u * 17)));
+      }
+      ctx.lineTo(width, height);
+      ctx.fill();
+
+      ctx.globalCompositeOperation = 'lighter';
+      for (const e of escena.estrellas) {
+        const y = (((e.y - t * e.sube) % height) + height) % height;
+        punto(ctx, 'lila', e.x, y, e.r, 0.2 + 0.6 * (0.5 + 0.5 * Math.sin(t * e.vel + e.fase)));
+      }
+    }
+
+    // ---------- Elementos con movimiento ----------
+    // Posición del tallo en s (0 = suelo, 1 = flor), con la brisa aplicada
+    function enTallo(s, t) {
+      const { cx, suelo, cabeza, W } = escena;
+      return {
+        x: cx + (cabeza.x - cx) * s + Math.sin(s * Math.PI * 2) * W * 0.035 + Math.sin(t * 0.8) * W * 0.008 * s * s,
+        y: suelo + (cabeza.y - suelo) * s + Math.cos(t * 0.6) * 2 * s * s
+      };
+    }
+
+    function dibujarTallo(t, p) {
+      if (p <= 0) return;
+      const N = 150;
+      for (let h = 0; h < 3; h++) {
+        for (let i = 0; i < N * p; i++) {
+          const s = i / N;
+          const q = enTallo(s, t);
+          const off = Math.sin(s * 19 + (h / 3) * TAU) * escena.W * (0.017 - 0.009 * s);
+          punto(ctx, h === 0 ? 'lila' : h === 1 ? 'violeta' : 'magenta', q.x + off, q.y, 2.4, 0.75);
+        }
+      }
+      // Zarcillos en espiral
+      for (let z = 0; z < 5; z++) {
+        const s0 = 0.18 + z * 0.13;
+        const crece = clamp01((p - s0) * 4);
+        const lado = z % 2 ? 1 : -1;
+        const q = enTallo(s0, t);
+        for (let i = 0; i < 34 * crece; i++) {
+          const u = i / 34;
+          const a = u * 7 + Math.sin(t + z) * 0.12;
+          const r = escena.W * 0.013 * (1 - u * 0.7);
+          punto(ctx, 'lila', q.x + lado * (u * escena.W * 0.055 + Math.sin(a) * r),
+            q.y - u * escena.W * 0.03 - (1 - Math.cos(a)) * r, 1.5, 0.6);
+        }
+      }
+    }
+
+    function dibujarColgantes(t, p) {
+      if (p <= 0) return;
+      for (const c of escena.colgantes) {
+        const ang = Math.sin(t * 0.9 + c.fase) * 0.07;
+        const largo = c.largo * suave(p);
+        const n = Math.round(c.largo / 4);
+        for (let i = 0; i <= n; i++) {
+          const l = (i / n) * largo;
+          punto(ctx, 'violeta', c.x + Math.sin(ang) * l, c.y + Math.cos(ang) * l, 1.6, 0.7);
+        }
+        c.px = c.x + Math.sin(ang) * largo;
+        c.py = c.y + Math.cos(ang) * largo;
+        if (c.flor) continue;
+        // Capullo
+        const b = escena.R * 0.13;
+        for (let i = 0; i < 42; i++) {
+          const u = (i % 21) / 20;
+          const v = (i < 21 ? -1 : 1) * Math.sin(Math.pow(u, 0.7) * Math.PI) * b * 0.42;
+          punto(ctx, u > 0.6 ? 'blanco' : 'magenta', c.px + v, c.py + u * b * 1.7, 1.8, 0.75 * p);
+        }
+      }
+    }
+
+    function dibujarOndas(t, p) {
+      if (p <= 0) return;
+      for (const o of escena.ondas) {
+        const u = (t * 0.16 + o.fase) % 1;
+        ctx.globalAlpha = p * (1 - u) * 0.55 * Math.min(1, u * 8);
+        ctx.strokeStyle = '#a855f7';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.ellipse(o.x, o.y, o.r * u, o.r * u * 0.28, 0, 0, TAU);
+        ctx.stroke();
+      }
+    }
+
+    // ---------- Bucle ----------
+    function render(now) {
+      const quieto = menosMovimiento.matches;
+      const t = quieto ? 0 : now / 1000;                       // movimiento ambiental
+      let e = isRunning ? (now - startTime) / 1000 : 0;        // línea de tiempo
+      if (isRunning && quieto) e = ETAPAS.fin;
+      const s = escena;
+
+      dibujarFondo(t, isRunning ? 0.12 + 0.88 * tramo(e, ETAPAS.aurora) : 0.35);
+
+      if (isRunning) {
+        while (s.nacidos < s.fijos.length && s.fijos[s.nacidos].t <= e) {
+          const f = s.fijos[s.nacidos++];
+          punto(s.capaCtx, f.c, f.x, f.y, f.r, f.a);
+        }
+        ctx.globalAlpha = 1;
+        ctx.drawImage(s.capa, 0, 0, width, height);
+
+        const raices = tramo(e, ETAPAS.raices);
+        punto(ctx, 'magenta', s.cx, s.suelo, s.R * 0.3, raices * (0.6 + 0.15 * Math.sin(t * 2)));
+        dibujarOndas(t, tramo(e, ETAPAS.aurora));
+
+        const chicas = tramo(e, ETAPAS.floresChicas);
+        for (const f of s.chicas) {
+          if (!f.tallo) continue;
+          const crece = tramo(e, ETAPAS.colgantes);
+          for (let i = 0; i < 46 * crece; i++) {
+            const u = i / 46;
+            punto(ctx, 'violeta', f.x + Math.sin(u * 5) * 5 * (1 - u),
+              s.suelo - 6 + (f.y - s.suelo + 6) * u, 1.9, 0.7);
+          }
+        }
+
+        dibujarColgantes(t, tramo(e, ETAPAS.colgantes));
+        dibujarTallo(t, suave(tramo(e, ETAPAS.tallo)));
+
+        for (const f of s.chicas) {
+          dibujarFlor(s.flor, f.x, f.y, f.R, chicas, f.giro + Math.sin(t * 0.7 + f.giro) * 0.04, t + f.giro * 5);
+        }
+        for (const c of s.colgantes) {
+          if (c.flor && c.px !== undefined) {
+            dibujarFlor(s.flor, c.px, c.py + c.flor * 0.6, c.flor, chicas, Math.sin(t * 0.9 + c.fase) * 0.07, t);
+          }
+        }
+        const cabeza = enTallo(1, t);
+        dibujarFlor(s.flor, cabeza.x, cabeza.y, s.R, tramo(e, ETAPAS.florGrande), Math.sin(t * 0.8) * 0.03, t);
+
+        if (e >= ETAPAS.fin) {
+          hud.classList.add('visible');
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.globalAlpha = quieto ? 1 : clamp01(e - ETAPAS.fin);
+          ctx.font = '500 16px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+          ctx.fillText(TEXTO_FINAL, s.cx, height - 84);
+        }
+      }
+      requestAnimationFrame(render);
+    }
+
+    function iniciar() {
+      escena.capaCtx.clearRect(0, 0, width, height);
+      escena.nacidos = 0;
+      startTime = performance.now();
+      isRunning = true;
+      introCard.classList.add('hidden');
+      hud.classList.remove('visible');
+    }
+
+    // El factor de escala se fija en construir(), así que basta con reajustarlo ahí
+    function ajustar() {
+      construir();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    document.getElementById('startBtn').addEventListener('click', iniciar);
+    document.getElementById('replayBtn').addEventListener('click', iniciar);
+
+    let esperaResize;
+    window.addEventListener('resize', () => {
+      clearTimeout(esperaResize);
+      esperaResize = setTimeout(ajustar, 120);
+    });
+
+    ajustar();
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>

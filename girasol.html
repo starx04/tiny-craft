@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Girasoles 🌻</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Pirata+One&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: #141a3c;
+      color: #f5f2f7;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    .ax-corner {
+      position: fixed;
+      top: 18px;
+      right: 22px;
+      z-index: 3;
+      font-family: 'Pirata One', serif;
+      font-size: 1.75rem;
+      letter-spacing: 2px;
+      color: #2dd4bf;
+      background: rgba(12, 24, 28, 0.62);
+      border: 1px solid rgba(45, 212, 191, 0.35);
+      padding: 6px 16px;
+      border-radius: 12px;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      text-shadow: 0 0 14px rgba(45, 212, 191, 0.65);
+      user-select: none;
+      pointer-events: none;
+    }
+
+    .card {
+      position: relative;
+      z-index: 2;
+      max-width: 420px;
+      width: 90%;
+      padding: 28px 24px;
+      background: rgba(24, 18, 38, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 20px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+      transition: opacity 0.6s ease, transform 0.6s ease, visibility 0.6s;
+    }
+
+    .card.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transform: translateY(18px) scale(0.96);
+    }
+
+    .tag {
+      display: inline-block;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      color: #fcd34d;
+      background: rgba(251, 191, 36, 0.16);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+      letter-spacing: 0.5px;
+    }
+
+    h1 {
+      font-size: 1.35rem;
+      font-weight: 600;
+      line-height: 1.45;
+      margin-bottom: 22px;
+      color: #ffffff;
+    }
+
+    .start-btn {
+      width: 100%;
+      padding: 13px 20px;
+      border: none;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 600;
+      color: #3b1a03;
+      background: linear-gradient(135deg, #fcd34d, #f59e0b);
+      cursor: pointer;
+      box-shadow: 0 8px 25px rgba(245, 158, 11, 0.32);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .start-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 30px rgba(245, 158, 11, 0.45);
+    }
+
+    .hud {
+      position: fixed;
+      bottom: 24px;
+      z-index: 2;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.6s ease, visibility 0.6s;
+    }
+
+    .hud.visible {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .hud-btn {
+      background: rgba(20, 15, 28, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #f5f2f7;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: background 0.2s ease;
+    }
+
+    .hud-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+    }
+  </style>
+  <script src="nav.js" defer></script>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div class="ax-corner">&lt; ax /&gt;</div>
+
+  <div class="card" id="introCard">
+    <span class="tag">&lt; detallito /&gt;</span>
+    <h1>"Los girasoles siempre buscan la luz. Por eso estos te miran a ti"</h1>
+    <button class="start-btn" id="startBtn">Ver amanecer ☀️</button>
+  </div>
+
+  <div class="hud" id="hud">
+    <button class="hud-btn" id="replayBtn">Repetir animación</button>
+  </div>
+
+  <script>
+    const TEXTO_FINAL = 'Para ti 🌻';
+    const TEXTO_PISTA = 'Mueve el cursor o el dedo: los girasoles te siguen';
+
+    // Segundos en que empieza y termina cada etapa
+    const ETAPAS = {
+      campo: [0.4, 4.2],
+      tallo: [0.8, 3.2],
+      amanecer: [1.8, 8.0],
+      flor: [3.0, 5.4],
+      semillas: [4.2, 7.8],
+      fin: 8.4
+    };
+
+    const TAU = Math.PI * 2;
+    const AUREO = Math.PI * (3 - Math.sqrt(5));
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
+    const introCard = document.getElementById('introCard');
+    const hud = document.getElementById('hud');
+    const menosMovimiento = matchMedia('(prefers-reduced-motion: reduce)');
+
+    let width, height, dpr, escena;
+    let isRunning = false;
+    let startTime = 0;
+    let ultimo = 0;
+    const cursor = { x: 0, y: 0, visto: -1e9 };
+    const luz = { x: 0, y: 0, halo: 0 };
+
+    // ---------- Utilidades ----------
+    const clamp01 = (v) => Math.min(1, Math.max(0, v));
+    const mezcla = (a, b, p) => a + (b - a) * p;
+    const tramo = (t, [a, b]) => clamp01((t - a) / (b - a));
+    const suave = (p) => 1 - Math.pow(1 - p, 3);
+
+    // Interpola una lista de colores [r,g,b] según p de 0 a 1
+    function color(pasos, p) {
+      const k = clamp01(p) * (pasos.length - 1);
+      const i = Math.min(pasos.length - 2, Math.floor(k));
+      return `rgb(${pasos[i].map((c, j) => Math.round(mezcla(c, pasos[i + 1][j], k - i))).join(',')})`;
+    }
+
+    // Azar con semilla: la escena sale igual aunque cambie el tamaño de ventana
+    function crearAzar(semilla) {
+      return () => {
+        semilla = (semilla + 0x6d2b79f5) | 0;
+        let r = Math.imul(semilla ^ (semilla >>> 15), 1 | semilla);
+        r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+        return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function crearLienzo(w, h) {
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.ceil(w));
+      c.height = Math.max(1, Math.ceil(h));
+      return c;
+    }
+
+    function crearBrillo(rgb, lado = 64) {
+      const c = crearLienzo(lado, lado);
+      const g = c.getContext('2d');
+      const grad = g.createRadialGradient(lado / 2, lado / 2, 0, lado / 2, lado / 2, lado / 2);
+      grad.addColorStop(0, `rgba(${rgb},1)`);
+      grad.addColorStop(0.25, `rgba(${rgb},0.55)`);
+      grad.addColorStop(0.6, `rgba(${rgb},0.13)`);
+      grad.addColorStop(1, `rgba(${rgb},0)`);
+      g.fillStyle = grad;
+      g.fillRect(0, 0, lado, lado);
+      return c;
+    }
+
+    const BRILLO = {
+      luciernaga: crearBrillo('205,255,120'),
+      polen: crearBrillo('255,214,120'),
+      sol: crearBrillo('255,196,110', 256),
+      nube: crearBrillo('255,190,170', 128)
+    };
+
+    // ---------- Piezas (se dibujan una vez y se reutilizan) ----------
+    function crearPetalo(R, tonos, azar) {
+      const largo = R * 0.72, ancho = R * 0.125, pad = 3;
+      const c = crearLienzo((largo + pad * 2) * dpr, (ancho + pad) * 2 * dpr);
+      const g = c.getContext('2d');
+      g.scale(dpr, dpr);
+      g.translate(pad, ancho + pad);
+      const doblez = (azar() - 0.5) * ancho * 0.5;
+      g.beginPath();
+      g.moveTo(0, -ancho * 0.35);
+      g.bezierCurveTo(largo * 0.25, -ancho * 1.25, largo * 0.72, -ancho * 1.05, largo, doblez);
+      g.bezierCurveTo(largo * 0.72, ancho * 1.05, largo * 0.25, ancho * 1.25, 0, ancho * 0.35);
+      g.closePath();
+      const grad = g.createLinearGradient(0, 0, largo, 0);
+      tonos.forEach((tono, i) => grad.addColorStop(i / (tonos.length - 1), tono));
+      g.fillStyle = grad;
+      g.fill();
+      g.save();
+      g.clip();
+      g.lineWidth = Math.max(0.5, R * 0.006);
+      for (let i = -4; i <= 4; i++) {
+        const v = (i / 4) * ancho * 0.85;
+        g.strokeStyle = i % 2 ? 'rgba(255,248,190,0.3)' : 'rgba(150,65,0,0.28)';
+        g.beginPath();
+        g.moveTo(0, v * 0.3);
+        g.quadraticCurveTo(largo * 0.45, v * 1.35, largo, doblez + v * 0.1);
+        g.stroke();
+      }
+      g.restore();
+      g.strokeStyle = 'rgba(130,55,0,0.35)';
+      g.lineWidth = Math.max(0.4, R * 0.005);
+      g.stroke();
+      return { lienzo: c, x: -pad, y: -(ancho + pad), w: c.width / dpr, h: c.height / dpr };
+    }
+
+    // Semillas en espiral de Fibonacci: cada una gira el ángulo áureo
+    function crearDisco(D, total) {
+      const lado = D * 2.1;
+      const lienzo = crearLienzo(lado * dpr, lado * dpr);
+      const g = lienzo.getContext('2d');
+      g.scale(dpr, dpr);
+      g.translate(lado / 2, lado / 2);
+      return { lienzo, g, lado, D, total, hechas: 0 };
+    }
+
+    function reiniciarDisco(d) {
+      const { g, lado, D } = d;
+      d.hechas = 0;
+      g.clearRect(-lado / 2, -lado / 2, lado, lado);
+      const base = g.createRadialGradient(0, 0, 0, 0, 0, D);
+      base.addColorStop(0, '#4b4a14');
+      base.addColorStop(0.45, '#4a2409');
+      base.addColorStop(1, '#2a1204');
+      g.fillStyle = base;
+      g.beginPath();
+      g.arc(0, 0, D, 0, TAU);
+      g.fill();
+    }
+
+    function sembrar(d, hasta) {
+      const { g, D, total } = d;
+      for (; d.hechas < Math.min(total, hasta); d.hechas++) {
+        const u = d.hechas / total;
+        const r = D * 0.97 * Math.sqrt(u);
+        const a = d.hechas * AUREO;
+        const s = D * (0.85 / Math.sqrt(total)) * (0.75 + u * 0.5);
+        g.save();
+        g.translate(Math.cos(a) * r, Math.sin(a) * r);
+        g.rotate(a);
+        g.fillStyle = color([[150, 160, 50], [122, 84, 22], [92, 45, 12], [150, 82, 18], [236, 160, 40]], u);
+        g.beginPath();
+        g.ellipse(0, 0, s * 1.15, s * 0.72, 0, 0, TAU);
+        g.fill();
+        g.fillStyle = 'rgba(255,226,150,0.5)';
+        g.beginPath();
+        g.arc(s * 0.4, -s * 0.15, s * 0.24, 0, TAU);
+        g.fill();
+        g.restore();
+      }
+    }
+
+    function crearHoja(L) {
+      const c = crearLienzo((L + 4) * dpr, L * 0.8 * dpr);
+      const g = c.getContext('2d');
+      g.scale(dpr, dpr);
+      g.translate(2, L * 0.4);
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.bezierCurveTo(L * 0.08, -L * 0.42, L * 0.55, -L * 0.38, L, 0);
+      g.bezierCurveTo(L * 0.55, L * 0.38, L * 0.08, L * 0.42, 0, 0);
+      const grad = g.createLinearGradient(0, -L * 0.3, 0, L * 0.3);
+      grad.addColorStop(0, '#6fa03c');
+      grad.addColorStop(0.5, '#437a2f');
+      grad.addColorStop(1, '#275425');
+      g.fillStyle = grad;
+      g.fill();
+      g.strokeStyle = 'rgba(200,225,130,0.4)';
+      g.lineWidth = Math.max(0.6, L * 0.012);
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.lineTo(L * 0.96, 0);
+      for (let i = 1; i < 6; i++) {
+        const x = L * i * 0.14;
+        const v = L * 0.25 * Math.sin((i / 6.5) * Math.PI);
+        g.moveTo(x, 0);
+        g.lineTo(x + L * 0.13, -v);
+        g.moveTo(x, 0);
+        g.lineTo(x + L * 0.13, v);
+      }
+      g.stroke();
+      return { lienzo: c, x: -2, y: -L * 0.4, w: c.width / dpr, h: c.height / dpr };
+    }
+
+    const POR_CAPA = 17;
+
+    // Dibuja una corona de pétalos; "abre" va de 0 a 1
+    function corona(g, petalos, R, capa, abre, t) {
+      for (let i = 0; i < POR_CAPA; i++) {
+        const p = suave(clamp01(abre * 1.6 - (i % 5) * 0.09 - (capa ? 0.15 : 0)));
+        if (p <= 0) continue;
+        const pet = petalos[(i * 7) % petalos.length];
+        const vaiven = Math.sin(t * 1.5 + i * 1.3 + capa) * 0.018;
+        const largo = p * (0.94 + ((i * 5) % 7) * 0.015) * (capa ? 0.93 : 1);
+        g.save();
+        g.rotate(((i + capa / 2) / POR_CAPA) * TAU + vaiven + ((i * 3) % 5 - 2) * 0.015);
+        g.translate(R * 0.3 * p, 0);
+        g.scale(largo, 0.4 * p + 0.6 * p * p);
+        g.drawImage(pet.lienzo, pet.x, pet.y, pet.w, pet.h);
+        g.restore();
+      }
+    }
+
+    // Aplasta el dibujo hacia donde mira la flor para simular el giro en 3D
+    function orientar(g, mira) {
+      const fuerza = Math.hypot(mira.x, mira.y);
+      const a = Math.atan2(mira.y, mira.x);
+      g.rotate(a);
+      g.scale(Math.cos(fuerza * 0.85), 1);
+      g.rotate(-a);
+    }
+
+    function dibujarCabeza(f, x, y, abre, t) {
+      const s = escena;
+      const k = f.R / s.R;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(k, k);
+      // Cáliz verde: asoma por detrás, al lado contrario de la luz
+      ctx.fillStyle = '#3d6b2a';
+      ctx.beginPath();
+      const capullo = 0.4 + 0.6 * suave(abre);
+      ctx.arc(-f.mira.x * s.R * 0.17 * abre, -f.mira.y * s.R * 0.17 * abre, s.R * 0.4 * capullo, 0, TAU);
+      ctx.fill();
+      orientar(ctx, f.mira);
+      corona(ctx, s.petAtras, s.R, 0, abre, t + f.fase);
+      ctx.translate(f.mira.x * s.R * 0.05, f.mira.y * s.R * 0.05);
+      corona(ctx, s.petFrente, s.R, 1, abre, t + f.fase);
+      ctx.translate(f.mira.x * s.R * 0.07, f.mira.y * s.R * 0.07);
+      const d = s.disco.lado * capullo * (0.8 + 0.2 * abre);
+      ctx.drawImage(s.disco.lienzo, -d / 2, -d / 2, d, d);
+      ctx.restore();
+    }
+
+    // ---------- Construcción de la escena ----------
+    function construir() {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      dpr = Math.min(1.5, window.devicePixelRatio || 1);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+
+      const azar = crearAzar(77);
+      const horizonte = height * 0.6;
+      const R = Math.min(width * 0.27, height * 0.215);
+      const W = Math.min(width, height * 1.25);
+      const cx = width / 2;
+
+      const atras = ['#8a3b04', '#d97706', '#f5a40c'];
+      const frente = ['#c25a06', '#f7a90f', '#fdd22f', '#fee56a'];
+      const petAtras = [0, 1, 2].map(() => crearPetalo(R, atras, azar));
+      const petFrente = [0, 1, 2].map(() => crearPetalo(R, frente, azar));
+      const disco = crearDisco(R * 0.4, 560);
+      reiniciarDisco(disco);
+
+      // Versión pequeña y ya abierta para el campo
+      const r = Math.max(40, R * 0.5);
+      const cabezaMini = crearLienzo(r * 2.1 * dpr, r * 2.1 * dpr);
+      const mg = cabezaMini.getContext('2d');
+      mg.scale(dpr, dpr);
+      mg.translate(r * 1.05, r * 1.05);
+      corona(mg, [0, 1, 2].map(() => crearPetalo(r, atras, azar)), r, 0, 1.4, 0);
+      corona(mg, [0, 1, 2].map(() => crearPetalo(r, frente, azar)), r, 1, 1.4, 0);
+      const discoMini = crearDisco(r * 0.4, 130);
+      reiniciarDisco(discoMini);
+      sembrar(discoMini, 130);
+
+      const hoja = crearHoja(R * 0.85);
+      const planta = crearLienzo(r * 2.4 * dpr, r * 3 * dpr);
+      const pg = planta.getContext('2d');
+      pg.scale(dpr, dpr);
+      pg.strokeStyle = '#4d7c33';
+      pg.lineWidth = r * 0.13;
+      pg.beginPath();
+      pg.moveTo(r * 1.2, 0);
+      pg.lineTo(r * 1.2, r * 3);
+      pg.stroke();
+      for (const [y, a] of [[1.3, -0.5], [1.6, Math.PI + 0.45], [2.3, -0.3], [2.5, Math.PI + 0.3]]) {
+        pg.save();
+        pg.translate(r * 1.2, r * y);
+        pg.rotate(a);
+        pg.scale(r * 1.1 / hoja.w, r * 1.1 / hoja.w);
+        pg.drawImage(hoja.lienzo, hoja.x, hoja.y, hoja.w, hoja.h);
+        pg.restore();
+      }
+
+      // Campo en perspectiva: filas de lejos a cerca
+      const campo = [];
+      const FILAS = 9;
+      for (let i = 0; i < FILAS; i++) {
+        const k = i / (FILAS - 1);
+        const tam = R * mezcla(0.055, 0.4, Math.pow(k, 1.35));
+        const y = horizonte + (height * 1.06 - horizonte) * Math.pow(k, 1.25) + tam * 2;
+        const paso = tam * mezcla(1.75, 2.5, k);
+        for (let x = -paso * azar(); x < width + paso; x += paso) {
+          campo.push({
+            x: x + (azar() - 0.5) * paso * 0.5, y: y + (azar() - 0.5) * tam * 0.7,
+            tam: tam * (0.85 + azar() * 0.3), fase: azar() * TAU, lejos: 1 - k,
+            nace: (1 - k) * 0.45 + azar() * 0.2, lento: 1.4 + azar() * 2.2, mira: { x: 0, y: 0 }
+          });
+        }
+      }
+
+      // Copias reducidas: las filas lejanas no necesitan la imagen completa
+      const reducir = (img) => [1, 0.5, 0.25].map((k) => {
+        const c = crearLienzo(img.width * k, img.height * k);
+        const g = c.getContext('2d');
+        g.imageSmoothingQuality = 'high';
+        g.drawImage(img, 0, 0, c.width, c.height);
+        return c;
+      });
+      for (const f of campo) f.nivel = f.tam > r * 0.5 ? 0 : f.tam > r * 0.25 ? 1 : 2;
+
+      escena = {
+        cx, W, R, horizonte, petAtras, petFrente, disco, hoja, campo, r,
+        cabezaMini: reducir(cabezaMini), planta: reducir(planta),
+        discoMini: reducir(discoMini.lienzo), ladoMini: discoMini.lado,
+        sol: { x: cx + W * 0.33, y: height * 0.3 },
+        grandes: [
+          { x: cx - W * 0.33, y: height * 0.56, R: R * 0.6, fase: 2, retraso: 0.5 },
+          { x: cx + W * 0.34, y: height * 0.61, R: R * 0.54, fase: 4, retraso: 0.8 },
+          { x: cx, y: height * 0.4, R, fase: 0, retraso: 0 }
+        ].map((f) => ({ ...f, lento: 3.2, mira: { x: 0, y: 0 } })),
+        estrellas: Array.from({ length: Math.min(150, Math.round(width * height / 8000)) }, () => ({
+          x: azar() * width, y: azar() * horizonte, r: 0.5 + azar() * 1.1, vel: 0.5 + azar() * 1.5, fase: azar() * TAU
+        })),
+        nubes: Array.from({ length: 13 }, () => ({
+          x: azar(), y: height * (0.14 + azar() * 0.36), w: W * (0.2 + azar() * 0.35),
+          h: height * (0.015 + azar() * 0.03), vel: 0.002 + azar() * 0.004, a: 0.25 + azar() * 0.4
+        })),
+        motas: Array.from({ length: Math.min(80, Math.round(width / 11) + 25) }, () => ({
+          x: azar() * width, y: height * (0.3 + azar() * 0.65), r: 3 + azar() * 6,
+          vel: 0.3 + azar() * 0.7, fase: azar() * TAU, amp: 15 + azar() * 45
+        }))
+      };
+      luz.x = escena.sol.x;
+      luz.y = escena.sol.y;
+    }
+
+    // ---------- Fondo ----------
+    const CIELO = {
+      alto: [[22, 28, 74], [46, 48, 118], [84, 104, 172]],
+      medio: [[36, 40, 104], [176, 88, 130], [240, 160, 140]],
+      bajo: [[58, 58, 130], [250, 138, 96], [255, 218, 150]]
+    };
+
+    function dibujarFondo(t, dia) {
+      const { horizonte, sol, estrellas, nubes } = escena;
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+      const grad = ctx.createLinearGradient(0, 0, 0, horizonte);
+      grad.addColorStop(0, color(CIELO.alto, dia));
+      grad.addColorStop(0.55, color(CIELO.medio, dia));
+      grad.addColorStop(1, color(CIELO.bajo, dia));
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, width, height);
+
+      if (dia < 0.8) {
+        ctx.fillStyle = '#ffffff';
+        for (const e of estrellas) {
+          ctx.globalAlpha = (1 - dia / 0.8) * (0.4 + 0.6 * Math.abs(Math.sin(t * e.vel + e.fase)));
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, e.r, 0, TAU);
+          ctx.fill();
+        }
+      }
+
+      // Sol
+      const sube = suave(clamp01((dia - 0.15) / 0.85));
+      const y = mezcla(horizonte + height * 0.12, sol.y, sube);
+      const rs = escena.R * 0.42;
+      ctx.globalCompositeOperation = 'lighter';
+      const halo = escena.R * (4.2 + Math.sin(t * 0.7) * 0.12);
+      ctx.globalAlpha = 0.34 * clamp01(dia * 2);
+      ctx.drawImage(BRILLO.sol, sol.x - halo, y - halo, halo * 2, halo * 2);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = clamp01(dia * 4);
+      ctx.fillStyle = color([[255, 150, 90], [255, 214, 140], [255, 253, 238]], sube);
+      ctx.beginPath();
+      ctx.arc(sol.x, y, rs, 0, TAU);
+      ctx.fill();
+
+      for (const n of nubes) {
+        const x = ((n.x + t * n.vel) % 1.4 - 0.2) * width;
+        ctx.globalAlpha = n.a * (0.15 + 0.85 * dia);
+        ctx.drawImage(BRILLO.nube, x - n.w / 2, n.y - n.h, n.w, n.h * 2);
+      }
+
+      // Colinas y suelo
+      ctx.globalAlpha = 1;
+      [['#6d6a86', 0.045, 5, 0.6], ['#4b6b52', 0.022, 8, 2.4]].forEach(([tono, alto, frec, fase]) => {
+        ctx.fillStyle = tono;
+        ctx.beginPath();
+        ctx.moveTo(0, horizonte + 4);
+        for (let i = 0; i <= 40; i++) {
+          const u = i / 40;
+          ctx.lineTo(u * width, horizonte - height * alto * (0.65 + 0.5 * Math.sin(u * frec + fase)));
+        }
+        ctx.lineTo(width, horizonte + 4);
+        ctx.fill();
+      });
+      const tierra = ctx.createLinearGradient(0, horizonte, 0, height);
+      tierra.addColorStop(0, '#7f8f3c');
+      tierra.addColorStop(0.3, '#3f6429');
+      tierra.addColorStop(1, '#162e16');
+      ctx.fillStyle = tierra;
+      ctx.fillRect(0, horizonte, width, height - horizonte);
+    }
+
+    // ---------- Girasoles ----------
+    function seguirLuz(f, x, y, dt, quieto) {
+      const dx = luz.x - x, dy = luz.y - y;
+      const d = Math.hypot(dx, dy) || 1;
+      const k = Math.min(1, d / (Math.min(width, height) * 0.55));
+      const paso = quieto ? 1 : 1 - Math.exp(-dt * f.lento);
+      f.mira.x += ((dx / d) * k - f.mira.x) * paso;
+      f.mira.y += ((dy / d) * k - f.mira.y) * paso;
+    }
+
+    function dibujarCampo(t, p, dt, quieto) {
+      const { campo, planta, cabezaMini, discoMini, ladoMini: d, r } = escena;
+      for (const f of campo) {
+        const crece = suave(clamp01((p - f.nace) / 0.35));
+        if (crece <= 0) continue;
+        const k = (f.tam / r) * (0.3 + 0.7 * crece);
+        const alto = r * 3 * k * crece;
+        const x = f.x + Math.sin(t * 1.1 + f.fase + f.x * 0.006) * f.tam * 0.09;
+        const y = f.y - alto;
+        seguirLuz(f, x, y, dt, quieto);
+        ctx.drawImage(planta[f.nivel], f.x - r * 1.2 * k, y, r * 2.4 * k, r * 3 * k);
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(k, k);
+        orientar(ctx, f.mira);
+        ctx.drawImage(cabezaMini[f.nivel], -r * 1.05, -r * 1.05, r * 2.1, r * 2.1);
+        ctx.drawImage(discoMini[f.nivel], f.mira.x * r * 0.1 - d / 2, f.mira.y * r * 0.1 - d / 2, d, d);
+        ctx.restore();
+      }
+    }
+
+    function dibujarGrande(f, e, t, dt, quieto) {
+      const { hoja, R } = escena;
+      const p = suave(tramo(e - f.retraso, ETAPAS.tallo));
+      if (p <= 0) return;
+      const k = f.R / R;
+      const suelo = height + 20;
+      const x = f.x + Math.sin(t * 0.8 + f.fase) * f.R * 0.05 * p;
+      const y = mezcla(suelo, f.y, p) + Math.cos(t * 0.7 + f.fase) * f.R * 0.015;
+      const xb = f.x - f.R * 0.25;
+      const xm = f.x + f.R * 0.2;
+      const ym = (suelo + y) / 2;
+
+      const tallo = ctx.createLinearGradient(f.x - f.R * 0.1, 0, f.x + f.R * 0.1, 0);
+      tallo.addColorStop(0, '#2f5a26');
+      tallo.addColorStop(0.6, '#6c9b3d');
+      tallo.addColorStop(1, '#3d6b2a');
+      ctx.strokeStyle = tallo;
+      ctx.lineWidth = f.R * 0.11;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(xb, suelo);
+      ctx.quadraticCurveTo(xm, ym, x, y);
+      ctx.stroke();
+
+      [[0.34, -0.45], [0.46, Math.PI + 0.4], [0.62, -0.35], [0.7, Math.PI + 0.55]].forEach(([s, a], i) => {
+        const abre = suave(clamp01((p - s) * 3.4));
+        if (abre <= 0) return;
+        const q = 1 - s;
+        ctx.save();
+        ctx.translate(q * q * xb + 2 * q * s * xm + s * s * x, q * q * suelo + 2 * q * s * ym + s * s * y);
+        ctx.rotate(a + Math.sin(t * 1.2 + i + f.fase) * 0.05);
+        ctx.scale(k * abre * (1.05 - s * 0.45), k * abre * (1.05 - s * 0.45));
+        ctx.drawImage(hoja.lienzo, hoja.x, hoja.y, hoja.w, hoja.h);
+        ctx.restore();
+      });
+
+      seguirLuz(f, x, y, dt, quieto);
+      dibujarCabeza(f, x, y, 0.12 * p + 0.88 * tramo(e - f.retraso, ETAPAS.flor), t);
+    }
+
+    // Las luciérnagas de la noche se vuelven polen dorado al amanecer
+    function dibujarMotas(t, dia) {
+      ctx.globalCompositeOperation = 'lighter';
+      for (const m of escena.motas) {
+        const x = m.x + Math.sin(t * m.vel + m.fase) * m.amp;
+        const y = m.y + Math.cos(t * m.vel * 0.8 + m.fase) * m.amp * 0.5 - dia * 30;
+        const pulso = Math.pow(0.5 + 0.5 * Math.sin(t * m.vel * 3 + m.fase), 2);
+        const r1 = m.r * 1.5, r2 = m.r * 0.8;
+        if (dia < 1) {
+          ctx.globalAlpha = (1 - dia) * (0.15 + 0.85 * pulso);
+          ctx.drawImage(BRILLO.luciernaga, x - r1, y - r1, r1 * 2, r1 * 2);
+        }
+        if (dia > 0) {
+          ctx.globalAlpha = dia * (0.4 + 0.4 * pulso);
+          ctx.drawImage(BRILLO.polen, x - r2, y - r2, r2 * 2, r2 * 2);
+        }
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+    }
+
+    // ---------- Bucle ----------
+    function render(now) {
+      const quieto = menosMovimiento.matches;
+      const dt = Math.min(0.05, (now - ultimo) / 1000);
+      ultimo = now;
+      const t = quieto ? 0 : now / 1000;
+      let e = isRunning ? (now - startTime) / 1000 : 0;
+      if (isRunning && quieto) e = ETAPAS.fin + 1;
+      const s = escena;
+      const dia = tramo(e, ETAPAS.amanecer);
+
+      // La luz es el cursor; si lleva un rato quieto, vuelve a ser el sol
+      const activo = now - cursor.visto < 3500;
+      const meta = activo ? cursor : s.sol;
+      const paso = quieto ? 1 : 1 - Math.exp(-dt * 6);
+      luz.x += (meta.x - luz.x) * paso;
+      luz.y += (meta.y - luz.y) * paso;
+      luz.halo += ((activo ? 1 : 0) - luz.halo) * paso;
+
+      dibujarFondo(t, dia);
+      dibujarCampo(t, isRunning ? tramo(e, ETAPAS.campo) : 0, dt, quieto);
+
+      if (isRunning) {
+        sembrar(s.disco, Math.floor(tramo(e, ETAPAS.semillas) * s.disco.total));
+        for (const f of s.grandes) dibujarGrande(f, e, t, dt, quieto);
+      }
+
+      // Penumbra de la noche, que se aclara con el día
+      if (dia < 1) {
+        ctx.globalCompositeOperation = 'multiply';
+        ctx.fillStyle = color([[92, 100, 178], [215, 170, 190], [255, 255, 255]], dia);
+        ctx.fillRect(0, 0, width, height);
+      }
+
+      if (isRunning && luz.halo > 0.01) {
+        const r = s.R * 1.1;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.4 * luz.halo;
+        ctx.drawImage(BRILLO.sol, luz.x - r, luz.y - r, r * 2, r * 2);
+      }
+      dibujarMotas(t, dia);
+
+      if (isRunning && e >= ETAPAS.fin) {
+        hud.classList.add('visible');
+        const p = clamp01(e - ETAPAS.fin);
+        ctx.globalAlpha = p;
+        const sombra = ctx.createLinearGradient(0, height - 210, 0, height);
+        sombra.addColorStop(0, 'rgba(8,20,10,0)');
+        sombra.addColorStop(0.5, 'rgba(8,20,10,0.72)');
+        sombra.addColorStop(1, 'rgba(8,20,10,0.85)');
+        ctx.fillStyle = sombra;
+        ctx.fillRect(0, height - 210, width, 210);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '600 18px system-ui, sans-serif';
+        ctx.fillText(TEXTO_FINAL, s.cx, height - 106);
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        ctx.font = '400 14px system-ui, sans-serif';
+        ctx.fillText(TEXTO_PISTA, s.cx, height - 80);
+        ctx.globalAlpha = 1;
+      }
+      requestAnimationFrame(render);
+    }
+
+    function iniciar() {
+      reiniciarDisco(escena.disco);
+      startTime = performance.now();
+      isRunning = true;
+      introCard.classList.add('hidden');
+      hud.classList.remove('visible');
+    }
+
+    function ajustar() {
+      construir();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function moverLuz(ev) {
+      cursor.x = ev.clientX;
+      cursor.y = ev.clientY;
+      cursor.visto = performance.now();
+    }
+
+    window.addEventListener('pointermove', moverLuz);
+    canvas.addEventListener('pointerdown', moverLuz);
+    document.getElementById('startBtn').addEventListener('click', iniciar);
+    document.getElementById('replayBtn').addEventListener('click', iniciar);
+
+    let esperaResize;
+    window.addEventListener('resize', () => {
+      clearTimeout(esperaResize);
+      esperaResize = setTimeout(ajustar, 120);
+    });
+
+    ajustar();
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>

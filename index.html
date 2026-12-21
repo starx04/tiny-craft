@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Para ti 🌹</title>
+  <title>Detallitos ✨</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Pirata+One&display=swap" rel="stylesheet" />
@@ -18,27 +18,27 @@
       background: #07050c;
       color: #f5f2f7;
       font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-      height: 100vh;
-      overflow: hidden;
+      min-height: 100vh;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
+      gap: 44px;
+      padding: 96px 20px 56px;
     }
 
-    canvas {
+    #cielo {
       position: fixed;
       inset: 0;
       width: 100%;
       height: 100%;
-      z-index: 1;
+      z-index: -1;
     }
 
     .ax-corner {
-      position: fixed;
+      position: absolute;
       top: 18px;
       right: 22px;
-      z-index: 3;
       font-family: 'Pirata One', serif;
       font-size: 1.75rem;
       letter-spacing: 2px;
@@ -47,635 +47,304 @@
       border: 1px solid rgba(45, 212, 191, 0.35);
       padding: 6px 16px;
       border-radius: 12px;
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
       text-shadow: 0 0 14px rgba(45, 212, 191, 0.65);
       user-select: none;
-      pointer-events: none;
     }
 
-    .card {
-      position: relative;
-      z-index: 2;
-      max-width: 420px;
-      width: 90%;
-      padding: 28px 24px;
-      background: rgba(20, 15, 28, 0.72);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 20px;
+    header {
       text-align: center;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
-      transition: opacity 0.6s ease, transform 0.6s ease;
-    }
-
-    .card.hidden {
-      opacity: 0;
-      pointer-events: none;
-      transform: translateY(18px) scale(0.96);
-    }
-
-    .tag {
-      display: inline-block;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 0.78rem;
-      color: #ff6b8b;
-      background: rgba(255, 107, 139, 0.14);
-      padding: 4px 12px;
-      border-radius: 999px;
-      margin-bottom: 14px;
-      letter-spacing: 0.5px;
     }
 
     h1 {
-      font-size: 1.35rem;
-      font-weight: 600;
-      line-height: 1.45;
-      margin-bottom: 10px;
-      color: #ffffff;
+      font-family: 'Pirata One', serif;
+      font-weight: 400;
+      font-size: clamp(3.2rem, 9vw, 5.2rem);
+      line-height: 1;
+      letter-spacing: 1px;
+      margin-bottom: 14px;
     }
 
-    p {
-      font-size: 0.92rem;
-      color: #b8b0c4;
-      margin-bottom: 22px;
+    header p {
+      color: #c3bbcf;
+      font-size: 1.05rem;
     }
 
-    .color-group {
+    .galeria {
+      list-style: none;
       display: flex;
-      justify-content: center;
-      gap: 10px;
-      margin-bottom: 20px;
       flex-wrap: wrap;
-    }
-
-    .color-btn {
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      background: rgba(255, 255, 255, 0.06);
-      color: #f3eff7;
-      padding: 8px 14px;
-      border-radius: 999px;
-      font-size: 0.85rem;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      transition: all 0.25s ease;
-    }
-
-    .color-btn:hover {
-      background: rgba(255, 255, 255, 0.14);
-      transform: translateY(-2px);
-    }
-
-    .color-btn.active {
-      border-color: #ffffff;
-      background: rgba(255, 255, 255, 0.18);
-      box-shadow: 0 0 15px rgba(255, 255, 255, 0.2);
-    }
-
-    .dot {
-      width: 11px;
-      height: 11px;
-      border-radius: 50%;
-      display: inline-block;
-    }
-
-    .start-btn {
+      justify-content: center;
+      gap: 26px;
       width: 100%;
-      padding: 13px 20px;
-      border: none;
-      border-radius: 12px;
-      font-size: 1rem;
+      max-width: 1180px;
+    }
+
+    .galeria li {
+      width: min(270px, 100%);
+    }
+
+    /* Cada detalle es una ventana en arco, como las de un invernadero */
+    .detalle {
+      --halo: 192, 132, 252;
+      display: block;
+      height: 100%;
+      padding: 10px 10px 24px;
+      color: inherit;
+      text-align: center;
+      text-decoration: none;
+      background: rgba(20, 15, 28, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 140px 140px 20px 20px;
+      transition: transform 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+    }
+
+    .detalle:hover,
+    .detalle:focus-visible {
+      transform: translateY(-6px);
+      border-color: rgba(var(--halo), 0.75);
+      box-shadow: 0 18px 50px rgba(var(--halo), 0.24);
+      outline: none;
+    }
+
+    .detalle:focus-visible {
+      outline: 2px solid #2dd4bf;
+      outline-offset: 4px;
+    }
+
+    .detalle canvas {
+      display: block;
+      width: 100%;
+      aspect-ratio: 5 / 6;
+      border-radius: 130px 130px 12px 12px;
+      background: linear-gradient(rgba(var(--halo), 0.05), rgba(var(--halo), 0.16));
+    }
+
+    .detalle h2 {
+      font-size: 1.2rem;
       font-weight: 600;
-      color: #ffffff;
-      background: linear-gradient(135deg, #e11d48, #be123c);
-      cursor: pointer;
-      box-shadow: 0 8px 25px rgba(225, 29, 72, 0.4);
-      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      margin: 18px 0 6px;
     }
 
-    .start-btn:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 12px 30px rgba(225, 29, 72, 0.55);
+    .detalle p {
+      padding: 0 10px;
+      font-size: 0.92rem;
+      line-height: 1.45;
+      color: #b8b0c4;
     }
 
-    .hud {
-      position: fixed;
-      bottom: 24px;
-      z-index: 2;
-      display: flex;
-      gap: 10px;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.6s ease;
-    }
-
-    .hud.visible {
-      opacity: 1;
-      pointer-events: auto;
-    }
-
-    .hud-btn {
-      background: rgba(20, 15, 28, 0.78);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      color: #f5f2f7;
-      padding: 9px 16px;
-      border-radius: 999px;
-      font-size: 0.85rem;
-      cursor: pointer;
-      backdrop-filter: blur(8px);
-      transition: background 0.2s ease;
-    }
-
-    .hud-btn:hover {
-      background: rgba(255, 255, 255, 0.16);
+    @media (prefers-reduced-motion: reduce) {
+      .detalle { transition: none; }
     }
   </style>
 </head>
 <body>
-  <canvas id="scene"></canvas>
+  <canvas id="cielo"></canvas>
+  <div class="ax-corner">&lt; ax /&gt;</div>
 
-  <div class="ax-corner" id="axLogo">&lt; ax /&gt;</div>
+  <header>
+    <h1>Detallitos</h1>
+    <p>Flores hechas con código. Elige una y ábrela.</p>
+  </header>
 
-  <div class="card" id="introCard">
-    <span class="tag">&lt; detallito /&gt;</span>
-    <h1>"Dijiste que te gustaban las rosas, por eso hice este detalle"</h1>
-    <p>Elige el color que prefieras:</p>
+  <main>
+    <ul class="galeria" id="galeria"></ul>
+  </main>
 
-    <div class="color-group" id="colorGroup">
-      <button class="color-btn active" data-theme="red">
-        <span class="dot" style="background:#f43f5e"></span> Roja
-      </button>
-      <button class="color-btn" data-theme="pink">
-        <span class="dot" style="background:#f472b6"></span> Rosa
-      </button>
-      <button class="color-btn" data-theme="blue">
-        <span class="dot" style="background:#38bdf8"></span> Azul
-      </button>
-      <button class="color-btn" data-theme="gold">
-        <span class="dot" style="background:#fbbf24"></span> Dorada
-      </button>
-    </div>
-
-    <button class="start-btn" id="startBtn">Ver rosa ✨</button>
-  </div>
-
-  <div class="hud" id="hud">
-    <button class="hud-btn" id="replayBtn">Repetir animación</button>
-    <button class="hud-btn" id="changeColorBtn">Cambiar color</button>
-  </div>
-
+  <script src="nav.js"></script>
   <script>
-    const canvas = document.getElementById('scene');
-    const ctx = canvas.getContext('2d');
+    const TAU = Math.PI * 2;
+    const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const suave = (p) => 1 - Math.pow(1 - Math.min(1, Math.max(0, p)), 3);
 
-    const introCard = document.getElementById('introCard');
-    const startBtn = document.getElementById('startBtn');
-    const hud = document.getElementById('hud');
-    const replayBtn = document.getElementById('replayBtn');
-    const changeColorBtn = document.getElementById('changeColorBtn');
-    const colorBtns = document.querySelectorAll('.color-btn');
-
-    const THEMES = {
-      red: {
-        outer: '#5c0f19',
-        mid: '#be123c',
-        inner: '#fb7185',
-        edge: '#ffe4e6',
-        vein: 'rgba(255, 228, 230, 0.2)',
-        glow: 'rgba(244, 63, 94, 0.48)',
-        bokehA: 'rgba(190, 24, 93, 0.22)',
-        bokehB: 'rgba(88, 28, 135, 0.2)',
-        pollen: ['#fde047', '#fda4af', '#ffffff']
-      },
-      pink: {
-        outer: '#681134',
-        mid: '#db2777',
-        inner: '#f472b6',
-        edge: '#fdf2f8',
-        vein: 'rgba(253, 242, 248, 0.22)',
-        glow: 'rgba(236, 72, 153, 0.48)',
-        bokehA: 'rgba(219, 39, 119, 0.22)',
-        bokehB: 'rgba(126, 34, 206, 0.2)',
-        pollen: ['#fef08a', '#f9a8d4', '#ffffff']
-      },
-      blue: {
-        outer: '#172554',
-        mid: '#0284c7',
-        inner: '#38bdf8',
-        edge: '#e0f2fe',
-        vein: 'rgba(224, 242, 254, 0.22)',
-        glow: 'rgba(56, 189, 248, 0.5)',
-        bokehA: 'rgba(2, 132, 199, 0.22)',
-        bokehB: 'rgba(49, 46, 129, 0.22)',
-        pollen: ['#fde047', '#7dd3fc', '#ffffff']
-      },
-      gold: {
-        outer: '#5c2609',
-        mid: '#d97706',
-        inner: '#fbbf24',
-        edge: '#fefce8',
-        vein: 'rgba(254, 252, 232, 0.24)',
-        glow: 'rgba(251, 191, 36, 0.48)',
-        bokehA: 'rgba(217, 119, 6, 0.2)',
-        bokehB: 'rgba(120, 53, 15, 0.22)',
-        pollen: ['#fef08a', '#fde68a', '#ffffff']
-      }
+    // Miniatura para detalles que no definan su propia flor
+    const FLOR_BASE = {
+      capas: [[8, 1, 0.26, '#0f766e', '#99f6e4', 'redonda']],
+      centro: [0.2, '#fde68a'], halo: '45,212,191'
     };
 
-    let currentTheme = THEMES.red;
-    let width = (canvas.width = window.innerWidth);
-    let height = (canvas.height = window.innerHeight);
+    // ---------- Tarjetas ----------
+    const galeria = document.getElementById('galeria');
+    const miniaturas = DETALLES.map(({ archivo, nombre, descripcion = '', flor = FLOR_BASE }, i) => {
+      const li = document.createElement('li');
+      const enlace = document.createElement('a');
+      const lienzo = document.createElement('canvas');
+      const titulo = document.createElement('h2');
+      const texto = document.createElement('p');
+      enlace.className = 'detalle';
+      enlace.href = archivo;
+      enlace.style.setProperty('--halo', flor.halo);
+      lienzo.setAttribute('aria-hidden', 'true');
+      titulo.textContent = nombre;
+      texto.textContent = descripcion;
+      enlace.append(lienzo, titulo, texto);
+      li.append(enlace);
+      galeria.append(li);
 
-    let ambientDrops = [];
+      const mini = { lienzo, g: lienzo.getContext('2d'), flor, fase: i * 1.9, inicio: performance.now() + 250 + i * 280 };
+      // Al pasar el cursor la flor vuelve a abrirse
+      enlace.addEventListener('pointerenter', (ev) => {
+        if (ev.pointerType === 'mouse' && performance.now() - mini.inicio > 2600) mini.inicio = performance.now() - 700;
+      });
+      return mini;
+    });
 
-    function initAmbientDrops() {
-      const total = Math.min(95, Math.floor((width * height) / 16000));
-      ambientDrops = Array.from({ length: total }, () => ({
-        x: Math.random() * width,
-        y: Math.random() * height,
-        size: 1.2 + Math.random() * 2.4,
-        speedY: 0.45 + Math.random() * 1.1,
-        driftX: (Math.random() - 0.5) * 0.35,
-        phase: Math.random() * Math.PI * 2,
-        isStar: Math.random() < 0.65
+    function trazarPetalo(g, largo, ancho, forma) {
+      g.beginPath();
+      g.moveTo(0, 0);
+      if (forma === 'redonda') {
+        g.bezierCurveTo(largo * 0.3, -ancho * 1.25, largo * 1.02, -ancho * 1.15, largo, 0);
+        g.bezierCurveTo(largo * 1.02, ancho * 1.15, largo * 0.3, ancho * 1.25, 0, 0);
+      } else {
+        g.bezierCurveTo(largo * 0.3, -ancho * 1.2, largo * 0.7, -ancho * 1.1, largo, 0);
+        g.bezierCurveTo(largo * 0.7, ancho * 1.1, largo * 0.3, ancho * 1.2, 0, 0);
+      }
+    }
+
+    function dibujarMiniatura(m, now) {
+      const { g, flor, w, h } = m;
+      const t = quieto ? 0 : now / 1000 + m.fase;
+      const e = quieto ? 9 : (now - m.inicio) / 1000;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, w, h);
+
+      const R = w * 0.31;
+      const crece = suave(e / 0.9);
+      const brisa = Math.sin(t * 0.9) * w * 0.018;
+      const x = w / 2 + brisa * crece;
+      const y = h + (h * 0.42 - h) * crece;
+
+      // Tallo y hojas
+      g.strokeStyle = '#2f7d55';
+      g.lineWidth = w * 0.016;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(w / 2, h);
+      g.quadraticCurveTo(w / 2 - w * 0.05, (h + y) / 2, x, y);
+      g.stroke();
+      for (const lado of [-1, 1]) {
+        const hoja = suave((e - 0.5) / 0.8);
+        if (!hoja) continue;
+        g.save();
+        g.translate(w / 2 - w * 0.022, h * (lado < 0 ? 0.83 : 0.89));
+        g.rotate((lado < 0 ? Math.PI + 0.5 : -0.5) + Math.sin(t + lado) * 0.04);
+        g.scale(hoja, hoja);
+        trazarPetalo(g, w * 0.2, w * 0.05, 'punta');
+        g.fillStyle = '#276749';
+        g.fill();
+        g.restore();
+      }
+
+      // Resplandor
+      const brillo = g.createRadialGradient(x, y, 0, x, y, R * 1.55);
+      brillo.addColorStop(0, `rgba(${flor.halo},${0.42 * crece})`);
+      brillo.addColorStop(1, `rgba(${flor.halo},0)`);
+      g.fillStyle = brillo;
+      g.fillRect(0, 0, w, h);
+
+      // Pétalos
+      g.save();
+      g.translate(x, y);
+      g.rotate(Math.sin(t * 0.9) * 0.05);
+      flor.capas.forEach(([n, largo, ancho, base, punta, forma], c) => {
+        const abre = suave((e - 0.6 - c * 0.18) / 1.1);
+        if (!abre) return;
+        const L = largo * R * (1 + Math.sin(t * 1.3 + c) * 0.012);
+        const color = g.createLinearGradient(0, 0, L, 0);
+        color.addColorStop(0, base);
+        color.addColorStop(1, punta);
+        for (let i = 0; i < n; i++) {
+          g.save();
+          g.rotate(((i + (c % 2) / 2) / n) * TAU - Math.PI / 2 + (1 - abre) * 0.9);
+          g.scale(abre, abre);
+          trazarPetalo(g, L, Math.max(0.5, ancho * R), forma);
+          g.fillStyle = color;
+          g.fill();
+          if (ancho > 0.05) {
+            g.strokeStyle = 'rgba(20, 5, 20, 0.28)';
+            g.lineWidth = 0.8;
+            g.stroke();
+          }
+          g.restore();
+        }
+      });
+      const [rc, colorCentro] = flor.centro;
+      g.fillStyle = colorCentro;
+      g.beginPath();
+      g.arc(0, 0, rc * R * suave((e - 0.7) / 0.9), 0, TAU);
+      g.fill();
+      g.restore();
+    }
+
+    // ---------- Cielo ----------
+    const cielo = document.getElementById('cielo');
+    const ctx = cielo.getContext('2d');
+    let W, H, estrellas = [];
+
+    function ajustar() {
+      W = window.innerWidth;
+      H = window.innerHeight;
+      cielo.width = W * dpr;
+      cielo.height = H * dpr;
+      estrellas = Array.from({ length: Math.min(220, Math.round((W * H) / 6000)) }, () => ({
+        x: Math.random() * W, y: Math.random() * H, r: 0.4 + Math.random() * 1.1,
+        vel: 0.4 + Math.random() * 1.5, fase: Math.random() * TAU
       }));
-    }
-
-    initAmbientDrops();
-
-    window.addEventListener('resize', () => {
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
-      initAmbientDrops();
-    });
-
-    colorBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        colorBtns.forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        currentTheme = THEMES[btn.dataset.theme];
-        startBtn.style.background = `linear-gradient(135deg, ${currentTheme.mid}, ${currentTheme.outer})`;
-      });
-    });
-
-    let petals = [];
-    let particles = [];
-    let stemProgress = 0;
-    let isRunning = false;
-    let bloomFinished = false;
-    let startTime = 0;
-
-    function buildRose() {
-      petals = [];
-      particles = [];
-      stemProgress = 0;
-      bloomFinished = false;
-
-      const layers = [
-        { count: 6, radius: 122, size: 84, ring: 0, twist: 0.14 },
-        { count: 6, radius: 98,  size: 72, ring: 1, twist: -0.12 },
-        { count: 5, radius: 76,  size: 60, ring: 2, twist: 0.11 },
-        { count: 5, radius: 55,  size: 48, ring: 3, twist: -0.09 },
-        { count: 4, radius: 36,  size: 36, ring: 4, twist: 0.08 },
-        { count: 4, radius: 20,  size: 25, ring: 5, twist: -0.06 },
-        { count: 3, radius: 8,   size: 16, ring: 6, twist: 0.04 }
-      ];
-
-      const goldenAngle = Math.PI * (3 - Math.sqrt(5));
-      let index = 0;
-
-      layers.forEach((layer) => {
-        for (let i = 0; i < layer.count; i++) {
-          const jitterAngle = (Math.random() - 0.5) * 0.24;
-          const jitterSize = 0.88 + Math.random() * 0.24;
-          const jitterRadius = 0.9 + Math.random() * 0.2;
-          const angle = i * goldenAngle + layer.ring * 0.72 + jitterAngle;
-
-          petals.push({
-            angle,
-            tilt: (Math.random() - 0.5) * 0.32 + layer.twist,
-            radius: layer.radius * jitterRadius,
-            size: layer.size * jitterSize,
-            notch: (Math.random() - 0.5) * 0.16,
-            ring: layer.ring,
-            delay: 0.4 + index * 0.085,
-            progress: 0
-          });
-          index++;
-        }
-      });
-    }
-
-    function spawnPollenBurst(cx, cy, count = 85) {
-      for (let i = 0; i < count; i++) {
-        const angle = Math.random() * Math.PI * 2;
-        const speed = 0.5 + Math.random() * 2.4;
-        const palette = currentTheme.pollen;
-        particles.push({
-          x: cx + (Math.random() - 0.5) * 34,
-          y: cy + (Math.random() - 0.5) * 34,
-          vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed - 0.4,
-          radius: 1.6 + Math.random() * 3.1,
-          alpha: 1,
-          decay: 0.0035 + Math.random() * 0.005,
-          color: palette[Math.floor(Math.random() * palette.length)],
-          twinkle: Math.random() * Math.PI * 2
-        });
+      for (const m of miniaturas) {
+        const caja = m.lienzo.getBoundingClientRect();
+        m.w = m.lienzo.clientWidth || caja.width;
+        m.h = m.lienzo.clientHeight || caja.height;
+        m.lienzo.width = m.w * dpr;
+        m.lienzo.height = m.h * dpr;
       }
     }
 
-    function drawBlurredBackground(cx, cy, elapsed) {
-      ctx.save();
-      ctx.fillStyle = '#07050c';
-      ctx.fillRect(0, 0, width, height);
+    function dibujarCielo(now) {
+      const t = quieto ? 0 : now / 1000;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.globalAlpha = 1;
+      const fondo = ctx.createLinearGradient(0, 0, 0, H);
+      fondo.addColorStop(0, '#07050c');
+      fondo.addColorStop(0.65, '#120b24');
+      fondo.addColorStop(1, '#26143a');
+      ctx.fillStyle = fondo;
+      ctx.fillRect(0, 0, W, H);
 
-      const blob1X = width * (0.28 + Math.sin(elapsed * 0.25) * 0.05);
-      const blob1Y = height * (0.3 + Math.cos(elapsed * 0.2) * 0.05);
-      const blob1 = ctx.createRadialGradient(blob1X, blob1Y, 10, blob1X, blob1Y, Math.max(width, height) * 0.45);
-      blob1.addColorStop(0, currentTheme.bokehA);
-      blob1.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = blob1;
-      ctx.fillRect(0, 0, width, height);
-
-      const blob2X = width * (0.74 + Math.cos(elapsed * 0.22) * 0.05);
-      const blob2Y = height * (0.68 + Math.sin(elapsed * 0.18) * 0.05);
-      const blob2 = ctx.createRadialGradient(blob2X, blob2Y, 10, blob2X, blob2Y, Math.max(width, height) * 0.42);
-      blob2.addColorStop(0, currentTheme.bokehB);
-      blob2.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = blob2;
-      ctx.fillRect(0, 0, width, height);
-
-      const pulseGlow = 195 + Math.sin(elapsed * 2.4) * 22;
-      const aura = ctx.createRadialGradient(cx, cy, 12, cx, cy, pulseGlow);
-      aura.addColorStop(0, currentTheme.glow);
-      aura.addColorStop(0.55, currentTheme.bokehA);
-      aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = aura;
-      ctx.beginPath();
-      ctx.arc(cx, cy, pulseGlow, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    function drawMiniStar(x, y, r) {
-      ctx.beginPath();
-      for (let i = 0; i < 8; i++) {
-        const rad = i % 2 === 0 ? r * 1.45 : r * 0.45;
-        const a = (i * Math.PI) / 4;
-        const px = x + Math.cos(a) * rad;
-        const py = y + Math.sin(a) * rad;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    function drawAmbientDrops(elapsed) {
-      ctx.save();
-      for (const drop of ambientDrops) {
-        drop.y += drop.speedY;
-        drop.x += drop.driftX + Math.sin(elapsed * 1.2 + drop.phase) * 0.18;
-        drop.phase += 0.05;
-
-        if (drop.y > height + 12) {
-          drop.y = -12;
-          drop.x = Math.random() * width;
-        }
-        if (drop.x < -12) drop.x = width + 12;
-        if (drop.x > width + 12) drop.x = -12;
-
-        const alpha = 0.25 + 0.45 * (0.5 + 0.5 * Math.sin(drop.phase));
-        ctx.globalAlpha = alpha;
-        ctx.fillStyle = currentTheme.edge;
-        ctx.shadowColor = currentTheme.inner;
-        ctx.shadowBlur = 8;
-
-        if (drop.isStar) {
-          drawMiniStar(drop.x, drop.y, drop.size);
-        } else {
-          ctx.beginPath();
-          ctx.ellipse(drop.x, drop.y, drop.size * 0.65, drop.size * 1.35, 0, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-      ctx.restore();
-    }
-
-    function drawStemAndLeaves(cx, cy, progress) {
-      if (progress <= 0) return;
-
-      const stemBottom = cy + Math.min(220, height * 0.32);
-      const currentY = cy + (stemBottom - cy) * progress;
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(cx, cy + 20);
-      ctx.quadraticCurveTo(cx - 16, (cy + currentY) / 2, cx + 4, currentY);
-      ctx.strokeStyle = '#15803d';
-      ctx.lineWidth = 6;
-      ctx.lineCap = 'round';
-      ctx.stroke();
-
-      if (progress > 0.55) {
-        const leafScale = Math.min(1, (progress - 0.55) / 0.45);
-        drawLeaf(cx - 5, cy + 105, -0.68, leafScale);
-        drawLeaf(cx + 3, cy + 148, 0.62, leafScale);
-      }
-      ctx.restore();
-    }
-
-    function drawLeaf(x, y, tilt, scale) {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(tilt);
-      ctx.scale(scale, scale);
-
-      const dir = tilt > 0 ? 1 : -1;
-      const grad = ctx.createLinearGradient(0, 0, dir * 58, -22);
-      grad.addColorStop(0, '#14532d');
-      grad.addColorStop(1, '#22c55e');
-
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.bezierCurveTo(dir * 18, -28, dir * 46, -24, dir * 62, -4);
-      ctx.bezierCurveTo(dir * 42, 16, dir * 16, 14, 0, 0);
-      ctx.fillStyle = grad;
-      ctx.fill();
-      ctx.restore();
-    }
-
-    function drawPetal(cx, cy, petal, elapsed) {
-      if (petal.progress <= 0) return;
-
-      const t = petal.progress;
-      const ease = 1 - Math.pow(1 - t, 3);
-
-      const dist = petal.radius * 0.46 * ease;
-      const px = cx + Math.cos(petal.angle) * dist;
-      const py = cy + Math.sin(petal.angle) * dist * 0.92;
-      const s = petal.size * ease;
-
-      ctx.save();
-      ctx.translate(px, py);
-      ctx.rotate(petal.angle + Math.PI / 2 + petal.tilt);
-
-      const grad = ctx.createLinearGradient(0, s * 0.55, 0, -s * 1.05);
-      grad.addColorStop(0, currentTheme.outer);
-      grad.addColorStop(0.42, currentTheme.mid);
-      grad.addColorStop(0.84, currentTheme.inner);
-      grad.addColorStop(1, currentTheme.edge);
-
-      const topY = -s * 0.98;
-      const dipY = topY + s * (0.14 + Math.abs(petal.notch));
-      const midY = -s * 0.25;
-      const baseY = s * 0.48;
-
-      ctx.beginPath();
-      ctx.moveTo(0, baseY);
-      ctx.bezierCurveTo(
-        -s * 0.88, baseY * 0.4,
-        -s * 0.96, midY,
-        -s * 0.52, topY + s * 0.06
-      );
-      ctx.quadraticCurveTo(
-        -s * 0.22, topY - s * 0.05,
-        petal.notch * s * 0.6, dipY
-      );
-      ctx.quadraticCurveTo(
-        s * 0.24, topY - s * 0.06,
-        s * 0.54, topY + s * 0.05
-      );
-      ctx.bezierCurveTo(
-        s * 0.95, midY,
-        s * 0.84, baseY * 0.4,
-        0, baseY
-      );
-      ctx.closePath();
-
-      const shimmer = 0.78 + 0.22 * Math.sin(elapsed * 3 + petal.ring);
-      ctx.fillStyle = grad;
-      ctx.shadowColor = currentTheme.glow;
-      ctx.shadowBlur = 16 * shimmer;
-      ctx.fill();
-
-      ctx.shadowBlur = 0;
-      ctx.beginPath();
-      ctx.moveTo(0, baseY * 0.85);
-      ctx.quadraticCurveTo(petal.notch * s * 0.5, midY, petal.notch * s * 0.6, dipY + s * 0.06);
-      ctx.strokeStyle = currentTheme.vein;
-      ctx.lineWidth = 1.1;
-      ctx.stroke();
-
-      ctx.lineWidth = 0.95;
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)';
-      ctx.stroke();
-
-      ctx.restore();
-    }
-
-    function drawParticles(cx, cy) {
-      if (bloomFinished && Math.random() < 0.5) {
-        spawnPollenBurst(cx, cy, 1);
+      ctx.fillStyle = '#f3e8ff';
+      for (const s of estrellas) {
+        ctx.globalAlpha = 0.25 + 0.6 * (0.5 + 0.5 * Math.sin(t * s.vel + s.fase));
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, TAU);
+        ctx.fill();
       }
 
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        p.vx *= 0.992;
-        p.vy *= 0.992;
-        p.alpha -= p.decay;
-        p.twinkle += 0.14;
-
-        if (p.alpha <= 0) {
-          particles.splice(i, 1);
-          continue;
-        }
-
-        const pulse = 0.6 + 0.4 * Math.sin(p.twinkle);
-        ctx.save();
-        ctx.globalAlpha = Math.max(0, p.alpha * pulse);
-        ctx.fillStyle = p.color;
-        ctx.shadowColor = p.color;
-        ctx.shadowBlur = 20;
-
-        if (i % 3 === 0) {
-          drawMiniStar(p.x, p.y, p.radius * 1.1);
-        } else {
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        ctx.restore();
+      // Una estrella fugaz cada 9 segundos
+      const u = (t % 9) / 0.9;
+      if (!quieto && t > 3 && u < 1) {
+        const n = Math.floor(t / 9);
+        const x = W * (0.15 + ((n * 0.37) % 0.6)) + u * W * 0.22;
+        const y = H * (0.06 + ((n * 0.23) % 0.2)) + u * H * 0.16;
+        const cola = ctx.createLinearGradient(x, y, x - W * 0.09, y - H * 0.065);
+        cola.addColorStop(0, 'rgba(255,255,255,0.9)');
+        cola.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.globalAlpha = Math.sin(u * Math.PI);
+        ctx.strokeStyle = cola;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - W * 0.09, y - H * 0.065);
+        ctx.stroke();
       }
     }
 
     function render(now) {
-      const elapsed = isRunning ? (now - startTime) / 1000 : now / 1000;
-      const cx = width / 2;
-      const cy = height / 2 - 35;
-
-      drawBlurredBackground(cx, cy, elapsed);
-      drawAmbientDrops(elapsed);
-
-      if (isRunning) {
-        stemProgress = Math.min(1, elapsed / 0.7);
-        drawStemAndLeaves(cx, cy, stemProgress);
-
-        let allDone = true;
-        petals.forEach((petal) => {
-          if (elapsed > petal.delay) {
-            petal.progress = Math.min(1, (elapsed - petal.delay) / 0.55);
-          }
-          if (petal.progress < 1) allDone = false;
-          drawPetal(cx, cy, petal, elapsed);
-        });
-
-        if (allDone && !bloomFinished) {
-          bloomFinished = true;
-          spawnPollenBurst(cx, cy, 95);
-          hud.classList.add('visible');
-        }
-
-        drawParticles(cx, cy);
-
-        if (bloomFinished) {
-          ctx.save();
-          ctx.font = '500 16px system-ui, sans-serif';
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-          ctx.shadowColor = currentTheme.glow;
-          ctx.shadowBlur = 12;
-          ctx.textAlign = 'center';
-          ctx.fillText('Para ti 🌹', cx, cy + Math.min(255, height * 0.37));
-          ctx.restore();
-        }
-      }
-
+      dibujarCielo(now);
+      for (const m of miniaturas) dibujarMiniatura(m, now);
       requestAnimationFrame(render);
     }
 
-    function launchAnimation() {
-      buildRose();
-      startTime = performance.now();
-      isRunning = true;
-      introCard.classList.add('hidden');
-      hud.classList.remove('visible');
-    }
-
-    startBtn.addEventListener('click', launchAnimation);
-    replayBtn.addEventListener('click', launchAnimation);
-
-    changeColorBtn.addEventListener('click', () => {
-      isRunning = false;
-      hud.classList.remove('visible');
-      introCard.classList.remove('hidden');
-    });
-
+    window.addEventListener('resize', ajustar);
+    ajustar();
     requestAnimationFrame(render);
   </script>
 </body>
