@@ -287,8 +287,18 @@
     };
 
     let currentTheme = THEMES.red;
-    let width = (canvas.width = window.innerWidth);
-    let height = (canvas.height = window.innerHeight);
+    let width, height, dpr;
+
+    function resizeCanvas() {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      dpr = Math.min(1.5, window.devicePixelRatio || 1);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    resizeCanvas();
 
     let ambientDrops = [];
 
@@ -308,8 +318,7 @@
     initAmbientDrops();
 
     window.addEventListener('resize', () => {
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
+      resizeCanvas();
       initAmbientDrops();
     });
 
@@ -322,18 +331,72 @@
       });
     });
 
+    // Segundos en que empieza y termina cada etapa
+    const STAGES = {
+      seed: [0.2, 1.7],
+      stem: [1.7, 5.0],
+      bud: [4.3, 5.9],
+      bloom: [5.9, 11.2],
+      heart: [11.4, 14.0],
+      end: 12.4
+    };
+    const PETAL_TIME = 1.4;
+    const TAU = Math.PI * 2;
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+    const clamp01 = (v) => Math.min(1, Math.max(0, v));
+    const stage = (t, [a, b]) => clamp01((t - a) / (b - a));
+    const easeOut = (p) => 1 - Math.pow(1 - p, 3);
+    const easeInOut = (p) => p * p * (3 - 2 * p);
+
     let petals = [];
     let particles = [];
-    let stemProgress = 0;
+    let ripples = [];
+    let fallingPetals = [];
+    let nextFall = 0;
     let isRunning = false;
     let bloomFinished = false;
+    let seedLanded = false;
     let startTime = 0;
+
+    // Punto de luz prerenderizado por color: más barato que shadowBlur
+    const glowCache = {};
+    function drawGlow(color, x, y, r, alpha) {
+      if (!glowCache[color]) {
+        const c = document.createElement('canvas');
+        c.width = c.height = 64;
+        const g = c.getContext('2d');
+        const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+        grad.addColorStop(0, '#ffffff');
+        grad.addColorStop(0.16, color);
+        grad.addColorStop(0.45, color + '44');
+        grad.addColorStop(1, color + '00');
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 64, 64);
+        glowCache[color] = c;
+      }
+      ctx.globalAlpha = clamp01(alpha);
+      ctx.drawImage(glowCache[color], x - r, y - r, r * 2, r * 2);
+    }
+
+    // Medidas de la escena según la pantalla
+    function getLayout() {
+      return {
+        cx: width / 2,
+        headY: height * 0.37,
+        groundY: height * 0.81,
+        k: Math.min(1.3, width / 470, height / 760)
+      };
+    }
 
     function buildRose() {
       petals = [];
       particles = [];
-      stemProgress = 0;
+      ripples = [];
+      fallingPetals = [];
+      nextFall = 0;
       bloomFinished = false;
+      seedLanded = false;
 
       const layers = [
         { count: 6, radius: 122, size: 84, ring: 0, twist: 0.14 },
@@ -362,22 +425,27 @@
             size: layer.size * jitterSize,
             notch: (Math.random() - 0.5) * 0.16,
             ring: layer.ring,
-            delay: 0.4 + index * 0.085,
             progress: 0
           });
           index++;
         }
       });
+
+      // Se abren de afuera hacia adentro, repartidos en toda la etapa
+      const [from, to] = STAGES.bloom;
+      petals.forEach((petal, i) => {
+        petal.delay = from + (i / (petals.length - 1)) * (to - from - PETAL_TIME);
+      });
     }
 
-    function spawnPollenBurst(cx, cy, count = 85) {
+    function spawnPollenBurst(cx, cy, count = 85, spread = 34) {
       for (let i = 0; i < count; i++) {
         const angle = Math.random() * Math.PI * 2;
         const speed = 0.5 + Math.random() * 2.4;
         const palette = currentTheme.pollen;
         particles.push({
-          x: cx + (Math.random() - 0.5) * 34,
-          y: cy + (Math.random() - 0.5) * 34,
+          x: cx + (Math.random() - 0.5) * spread,
+          y: cy + (Math.random() - 0.5) * spread,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed - 0.4,
           radius: 1.6 + Math.random() * 3.1,
@@ -389,7 +457,7 @@
       }
     }
 
-    function drawBlurredBackground(cx, cy, elapsed) {
+    function drawBlurredBackground(cx, cy, elapsed, glow = 1) {
       ctx.save();
       ctx.fillStyle = '#07050c';
       ctx.fillRect(0, 0, width, height);
@@ -416,6 +484,7 @@
       aura.addColorStop(0.55, currentTheme.bokehA);
       aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = aura;
+      ctx.globalAlpha = glow;
       ctx.beginPath();
       ctx.arc(cx, cy, pulseGlow, 0, Math.PI * 2);
       ctx.fill();
@@ -467,63 +536,217 @@
       ctx.restore();
     }
 
-    function drawStemAndLeaves(cx, cy, progress) {
-      if (progress <= 0) return;
+    // Punto del tallo en s (0 = suelo, 1 = flor), con la brisa aplicada
+    function stemPoint(s, time) {
+      const { cx, headY, groundY, k } = getLayout();
+      const breeze = (Math.sin(time * 0.9) * 7 + Math.sin(time * 2.1) * 2) * k * s * s;
+      return {
+        x: cx + Math.sin(s * Math.PI * 1.9) * 17 * k + breeze,
+        y: groundY + (headY - groundY) * s
+      };
+    }
 
-      const stemBottom = cy + Math.min(220, height * 0.32);
-      const currentY = cy + (stemBottom - cy) * progress;
-
+    // Una semilla de luz cae y despierta el suelo
+    function drawSeed(elapsed) {
+      const p = stage(elapsed, STAGES.seed);
+      if (p <= 0 || p >= 1) return;
+      const { cx, groundY, k } = getLayout();
       ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(cx, cy + 20);
-      ctx.quadraticCurveTo(cx - 16, (cy + currentY) / 2, cx + 4, currentY);
-      ctx.strokeStyle = '#15803d';
-      ctx.lineWidth = 6;
-      ctx.lineCap = 'round';
-      ctx.stroke();
-
-      if (progress > 0.55) {
-        const leafScale = Math.min(1, (progress - 0.55) / 0.45);
-        drawLeaf(cx - 5, cy + 105, -0.68, leafScale);
-        drawLeaf(cx + 3, cy + 148, 0.62, leafScale);
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 16; i++) {
+        const q = Math.max(0, p - i * 0.014);
+        const y = -20 + (groundY + 20) * q * q;
+        const x = cx + Math.sin(q * 9) * 34 * k * (1 - q);
+        drawGlow(currentTheme.inner, x, y, (15 - i * 0.7) * k, 1 - i / 16);
       }
       ctx.restore();
     }
 
-    function drawLeaf(x, y, tilt, scale) {
+    function drawGround(elapsed) {
+      const { cx, groundY, k } = getLayout();
+      const p = stage(elapsed, [STAGES.seed[1], STAGES.seed[1] + 1.2]);
       ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(tilt);
-      ctx.scale(scale, scale);
-
-      const dir = tilt > 0 ? 1 : -1;
-      const grad = ctx.createLinearGradient(0, 0, dir * 58, -22);
-      grad.addColorStop(0, '#14532d');
-      grad.addColorStop(1, '#22c55e');
-
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.bezierCurveTo(dir * 18, -28, dir * 46, -24, dir * 62, -4);
-      ctx.bezierCurveTo(dir * 42, 16, dir * 16, 14, 0, 0);
-      ctx.fillStyle = grad;
-      ctx.fill();
+      if (p > 0) {
+        ctx.save();
+        ctx.translate(cx, groundY);
+        ctx.scale(1, 0.2);
+        drawGlow(currentTheme.mid, 0, 0, 190 * k * easeOut(p), 0.5 + 0.1 * Math.sin(elapsed * 1.7));
+        ctx.restore();
+      }
+      ripples = ripples.filter((w) => elapsed - w.start < w.life);
+      ctx.strokeStyle = currentTheme.inner;
+      ctx.lineWidth = 1.4;
+      for (const w of ripples) {
+        const u = (elapsed - w.start) / w.life;
+        if (u < 0) continue;
+        ctx.globalAlpha = (1 - u) * 0.65;
+        ctx.beginPath();
+        ctx.ellipse(w.x, w.y, w.size * easeOut(u), w.size * easeOut(u) * 0.2, 0, 0, TAU);
+        ctx.stroke();
+      }
       ctx.restore();
     }
 
-    function drawPetal(cx, cy, petal, elapsed) {
-      if (petal.progress <= 0) return;
-
-      const t = petal.progress;
-      const ease = 1 - Math.pow(1 - t, 3);
-
-      const dist = petal.radius * 0.46 * ease;
-      const px = cx + Math.cos(petal.angle) * dist;
-      const py = cy + Math.sin(petal.angle) * dist * 0.92;
-      const s = petal.size * ease;
+    function drawStemAndLeaves(elapsed, time) {
+      const p = easeInOut(stage(elapsed, STAGES.stem));
+      if (p <= 0) return;
+      const { k } = getLayout();
 
       ctx.save();
-      ctx.translate(px, py);
-      ctx.rotate(petal.angle + Math.PI / 2 + petal.tilt);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      // Contorno, cuerpo y reflejo
+      for (const [color, w, dx] of [['#0c3b20', 9, 0], ['#15803d', 6.5, 0], ['rgba(134, 239, 172, 0.45)', 1.6, -1.6]]) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = w * k;
+        ctx.beginPath();
+        for (let i = 0; i <= 40; i++) {
+          const q = stemPoint((i / 40) * p, time);
+          ctx.lineTo(q.x + dx * k, q.y);
+        }
+        ctx.stroke();
+      }
+
+      // Espinas
+      ctx.fillStyle = '#166534';
+      [0.16, 0.24, 0.36, 0.47, 0.6, 0.72].forEach((s, i) => {
+        const grow = clamp01((p - s) * 6) * k;
+        if (grow <= 0) return;
+        const q = stemPoint(s, time);
+        const dir = i % 2 ? 1 : -1;
+        ctx.beginPath();
+        ctx.moveTo(q.x + dir * 2 * k, q.y - 5 * grow);
+        ctx.lineTo(q.x + dir * (3 * k + 9 * grow), q.y - 6 * grow);
+        ctx.lineTo(q.x + dir * 2 * k, q.y + 5 * grow);
+        ctx.fill();
+      });
+
+      // Hojas que se despliegan a medida que pasa la punta
+      [[0.2, 0.5, 1], [0.31, -0.45, 1.12], [0.43, 0.4, 0.95], [0.53, -0.6, 0.82]].forEach(([s, tilt, size], i) => {
+        const open = easeOut(clamp01((p - s) * 2.6));
+        if (open <= 0) return;
+        const q = stemPoint(s, time);
+        const sway = Math.sin(time * 1.3 + i * 1.8) * 0.05;
+        drawLeaf(q.x, q.y, tilt * (1 + (1 - open) * 1.6) + sway, size * open * k, tilt > 0 ? 1 : -1);
+      });
+
+      // Destello en la punta mientras crece
+      if (p < 1) {
+        const tip = stemPoint(p, time);
+        ctx.globalCompositeOperation = 'lighter';
+        drawGlow(currentTheme.inner, tip.x, tip.y, 30 * k, 0.9);
+      }
+      ctx.restore();
+    }
+
+    function drawLeaf(x, y, tilt, scale, dir) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(-tilt);
+      ctx.scale(scale * dir, scale);
+
+      const grad = ctx.createLinearGradient(0, 0, 92, -20);
+      grad.addColorStop(0, '#14532d');
+      grad.addColorStop(1, '#22c55e');
+
+      ctx.strokeStyle = '#166534';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(18, -1);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(14, 0);
+      ctx.bezierCurveTo(28, -34, 70, -32, 98, -4);
+      ctx.bezierCurveTo(68, 22, 30, 22, 14, 0);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(187, 247, 208, 0.35)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(16, 0);
+      ctx.quadraticCurveTo(56, -7, 94, -4);
+      for (let i = 0; i < 4; i++) {
+        const vx = 30 + i * 14;
+        ctx.moveTo(vx, -3 - i * 0.6);
+        ctx.lineTo(vx + 13, -17 + i * 2);
+        ctx.moveTo(vx, -3 - i * 0.6);
+        ctx.lineTo(vx + 12, 10 - i * 2);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Luces que suben en espiral alrededor del tallo
+    function drawSpiralLights(elapsed, time, front) {
+      const p = stage(elapsed, [STAGES.stem[0], STAGES.stem[0] + 1.5]);
+      if (p <= 0) return;
+      const { k } = getLayout();
+      const top = easeInOut(stage(elapsed, STAGES.stem));
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 20; i++) {
+        const u = (time * 0.11 + i / 20) % 1;
+        const angle = u * 13 + i * 0.4;
+        if (Math.sin(angle) > 0 !== front) continue;
+        const q = stemPoint(u * top * 0.8, time);
+        const radius = (44 - u * 16) * k;
+        drawGlow(currentTheme.pollen[i % 3], q.x + Math.cos(angle) * radius, q.y + Math.sin(angle) * 9 * k,
+          (front ? 6.5 : 4.5) * k, p * Math.sin(u * Math.PI) * (front ? 0.95 : 0.5));
+      }
+      ctx.restore();
+    }
+
+    // Capullo → flor: la cabeza completa se dibuja alrededor de (0, 0)
+    function drawHead(elapsed, time) {
+      const bud = easeOut(stage(elapsed, STAGES.bud));
+      if (bud <= 0) return;
+      const { k } = getLayout();
+      const tip = stemPoint(easeInOut(stage(elapsed, STAGES.stem)), time);
+      // El capullo tiembla justo antes de abrirse
+      const tense = stage(elapsed, [STAGES.bloom[0] - 0.9, STAGES.bloom[0]]) * (1 - stage(elapsed, [STAGES.bloom[0], STAGES.bloom[0] + 0.5]));
+
+      ctx.save();
+      ctx.translate(tip.x, tip.y);
+      ctx.rotate(Math.sin(time * 0.9) * 0.035 + Math.sin(elapsed * 34) * 0.035 * tense);
+      ctx.scale(k * bud * (1 + 0.07 * tense), k * bud * (1 + 0.07 * tense));
+
+      const open = stage(elapsed, STAGES.bloom);
+      for (let i = 0; i < 5; i++) {
+        ctx.save();
+        ctx.rotate((i / 5) * TAU + 0.3);
+        const len = 58 + 22 * open;
+        ctx.beginPath();
+        ctx.moveTo(0, -13);
+        ctx.quadraticCurveTo(len * 0.6, -15, len, 0);
+        ctx.quadraticCurveTo(len * 0.6, 15, 0, 13);
+        ctx.fillStyle = '#166534';
+        ctx.fill();
+        ctx.restore();
+      }
+
+      for (const petal of petals) {
+        petal.progress = clamp01((elapsed - petal.delay) / PETAL_TIME);
+        drawPetal(petal, time);
+      }
+      ctx.restore();
+    }
+
+    function drawPetal(petal, elapsed) {
+      const open = easeInOut(petal.progress);
+      const breath = 1 + Math.sin(elapsed * 1.4 - petal.ring * 0.55) * 0.02 * open;
+
+      // Cerrado: angosto y recogido hacia el centro. Abierto: tamaño completo.
+      const dist = petal.radius * 0.46 * (0.14 + 0.86 * open) * breath;
+      const angle = petal.angle - (1 - open) * 0.9;
+      const s = petal.size * (0.42 + 0.58 * open) * breath;
+
+      ctx.save();
+      ctx.translate(Math.cos(angle) * dist, Math.sin(angle) * dist * 0.92);
+      ctx.rotate(angle + Math.PI / 2 + petal.tilt + Math.sin(elapsed * 1.1 + petal.angle * 2) * 0.02 * open);
+      ctx.scale(0.66 + 0.34 * open, 1);
 
       const grad = ctx.createLinearGradient(0, s * 0.55, 0, -s * 1.05);
       grad.addColorStop(0, currentTheme.outer);
@@ -560,8 +783,9 @@
 
       const shimmer = 0.78 + 0.22 * Math.sin(elapsed * 3 + petal.ring);
       ctx.fillStyle = grad;
-      ctx.shadowColor = currentTheme.glow;
-      ctx.shadowBlur = 16 * shimmer;
+      // Afuera resplandor; adentro sombra, para separar las capas
+      ctx.shadowColor = petal.ring < 2 ? currentTheme.glow : 'rgba(20, 0, 10, 0.45)';
+      ctx.shadowBlur = (petal.ring < 2 ? 16 : 9) * shimmer;
       ctx.fill();
 
       ctx.shadowBlur = 0;
@@ -580,10 +804,12 @@
     }
 
     function drawParticles(cx, cy) {
-      if (bloomFinished && Math.random() < 0.5) {
-        spawnPollenBurst(cx, cy, 1);
+      if (bloomFinished && Math.random() < 0.3) {
+        spawnPollenBurst(cx, cy, 1, 190 * getLayout().k);
       }
 
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
         p.x += p.vx;
@@ -597,62 +823,183 @@
           particles.splice(i, 1);
           continue;
         }
+        drawGlow(p.color, p.x, p.y, p.radius * 3, p.alpha * (0.6 + 0.4 * Math.sin(p.twinkle)));
+      }
+      ctx.restore();
+    }
 
-        const pulse = 0.6 + 0.4 * Math.sin(p.twinkle);
-        ctx.save();
-        ctx.globalAlpha = Math.max(0, p.alpha * pulse);
-        ctx.fillStyle = p.color;
-        ctx.shadowColor = p.color;
-        ctx.shadowBlur = 20;
+    // Corazón de luces que se traza de abajo hacia arriba por ambos lados
+    function drawHeart(elapsed, time) {
+      const p = easeInOut(stage(elapsed, STAGES.heart));
+      if (p <= 0) return;
+      const { cx, headY, k } = getLayout();
+      const size = Math.min(width * 0.47, 250 * k);
+      const beat = 1 + 0.025 * Math.pow(Math.max(0, Math.sin(time * 2.4)), 6);
+      const total = 190;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < total; i++) {
+        const a = (i / total) * TAU;
+        const order = Math.abs(a - Math.PI) / Math.PI;
+        if (order > p) continue;
+        const jitter = Math.sin(i * 12.9) * 0.022 + 1;
+        const x = Math.pow(Math.sin(a), 3) * 16;
+        const y = -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a));
+        const lead = p < 1 && p - order < 0.05;
+        drawGlow(i % 4 ? currentTheme.inner : currentTheme.pollen[0],
+          cx + (x / 17) * size * beat * jitter, headY + (y / 17) * size * beat * jitter,
+          (lead ? 13 : 5.5 + (i % 3) * 2) * Math.max(0.8, k), lead ? 1 : 0.62 + 0.38 * Math.sin(time * 2 + i * 1.7));
+      }
+      ctx.restore();
+    }
 
-        if (i % 3 === 0) {
-          drawMiniStar(p.x, p.y, p.radius * 1.1);
-        } else {
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-          ctx.fill();
+    // Pétalos sueltos que caen y hacen ondas al tocar el suelo
+    function drawFallingPetals(elapsed) {
+      if (!bloomFinished) return;
+      const { cx, headY, groundY, k } = getLayout();
+      if (elapsed > nextFall) {
+        const side = Math.random() < 0.5 ? -1 : 1;
+        fallingPetals.push({
+          start: elapsed, life: 5 + Math.random() * 2, landed: false,
+          x: cx + side * (60 + Math.random() * 60) * k, y: headY + (30 + Math.random() * 60) * k,
+          drift: side * (20 + Math.random() * 110) * k, end: groundY + (Math.random() * 30 - 6) * k,
+          size: (12 + Math.random() * 8) * k, phase: Math.random() * TAU
+        });
+        nextFall = elapsed + 0.9 + Math.random() * 1.3;
+      }
+      fallingPetals = fallingPetals.filter((f) => elapsed - f.start < f.life + 2.5);
+      for (const f of fallingPetals) {
+        const u = clamp01((elapsed - f.start) / f.life);
+        const swing = Math.sin(u * 9 + f.phase) * (1 - u);
+        const x = f.x + f.drift * u + swing * 26 * k;
+        const y = f.y + (f.end - f.y) * u;
+        if (u === 1 && !f.landed) {
+          f.landed = true;
+          ripples.push({ x, y, start: elapsed, life: 2.2, size: 46 * k });
         }
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, u * 12) * (1 - clamp01((elapsed - f.start - f.life) / 2.5));
+        ctx.translate(x, y);
+        ctx.rotate(f.phase + u * 5 + swing * 0.5);
+        ctx.scale(1, u === 1 ? 0.4 : 0.45 + 0.55 * Math.abs(Math.cos(u * 11 + f.phase)));
+        const grad = ctx.createLinearGradient(-f.size, 0, f.size, 0);
+        grad.addColorStop(0, currentTheme.mid);
+        grad.addColorStop(1, currentTheme.inner);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(-f.size, 0);
+        ctx.bezierCurveTo(-f.size * 0.4, -f.size, f.size, -f.size * 0.9, f.size * 0.85, 0);
+        ctx.bezierCurveTo(f.size, f.size * 0.9, -f.size * 0.4, f.size, -f.size, 0);
+        ctx.fill();
         ctx.restore();
       }
     }
 
-    function render(now) {
-      const elapsed = isRunning ? (now - startTime) / 1000 : now / 1000;
-      const cx = width / 2;
-      const cy = height / 2 - 35;
+    function drawButterflies(elapsed, time) {
+      const p = stage(elapsed, [STAGES.bloom[1] - 1.5, STAGES.bloom[1] + 1]);
+      if (p <= 0) return;
+      const { cx, headY, k } = getLayout();
+      const reach = Math.min(width * 0.42, 280 * k);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 3; i++) {
+        const u = time * (0.42 + i * 0.06) + i * 2.2;
+        const x = cx + Math.cos(u) * reach * (0.75 + 0.2 * Math.sin(u * 1.7));
+        const y = headY + (40 + Math.sin(u * 1.9 + i) * 130) * k + (1 - p) * 120;
+        const flap = 0.2 + 0.8 * Math.abs(Math.sin(time * 8 + i * 1.3));
+        const size = (12 - i * 1.5) * k;
+        drawGlow(currentTheme.inner, x, y, size * 2.8, p * 0.45);
+        ctx.save();
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.translate(x, y);
+        ctx.rotate(-Math.sin(u) * 0.45);
+        ctx.globalAlpha = p * 0.9;
+        ctx.fillStyle = i === 1 ? currentTheme.pollen[0] : currentTheme.edge;
+        for (const d of [-1, 1]) {
+          ctx.beginPath();
+          ctx.ellipse(d * size * 0.5 * flap, -size * 0.3, size * 0.55 * flap, size * 0.68, d * 0.5, 0, TAU);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.ellipse(d * size * 0.4 * flap, size * 0.42, size * 0.38 * flap, size * 0.42, -d * 0.4, 0, TAU);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+      ctx.restore();
+    }
 
-      drawBlurredBackground(cx, cy, elapsed);
-      drawAmbientDrops(elapsed);
+    // Onda de luz al completarse la flor
+    function drawBloomWave(elapsed, head) {
+      const p = stage(elapsed, [STAGES.bloom[1], STAGES.bloom[1] + 1.6]);
+      if (p <= 0 || p >= 1) return;
+      const { k } = getLayout();
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = currentTheme.inner;
+      for (const [lag, w] of [[0, 5], [0.14, 2]]) {
+        const u = clamp01(p - lag);
+        if (u <= 0) continue;
+        ctx.globalAlpha = Math.pow(1 - u, 2) * 0.8;
+        ctx.lineWidth = w * (1 - u) + 0.5;
+        ctx.beginPath();
+        ctx.arc(head.x, head.y, (110 + easeOut(u) * 380) * k, 0, TAU);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function render(now) {
+      const still = reducedMotion.matches;
+      const time = still ? 0 : now / 1000;
+      let elapsed = isRunning ? (now - startTime) / 1000 : 0;
+      if (isRunning && still) elapsed = STAGES.heart[1] + 1;
+      const { cx, headY, groundY, k } = getLayout();
+
+      // El resplandor nace con el capullo
+      drawBlurredBackground(cx, headY, time, isRunning ? easeInOut(stage(elapsed, [STAGES.bud[0], STAGES.bloom[0] + 1])) : 1);
+      drawAmbientDrops(time);
 
       if (isRunning) {
-        stemProgress = Math.min(1, elapsed / 0.7);
-        drawStemAndLeaves(cx, cy, stemProgress);
-
-        let allDone = true;
-        petals.forEach((petal) => {
-          if (elapsed > petal.delay) {
-            petal.progress = Math.min(1, (elapsed - petal.delay) / 0.55);
+        if (elapsed >= STAGES.seed[1] && !seedLanded) {
+          seedLanded = true;
+          for (let i = 0; i < 3; i++) {
+            ripples.push({ x: cx, y: groundY, start: elapsed + i * 0.28, life: 2.4, size: (190 - i * 35) * k });
           }
-          if (petal.progress < 1) allDone = false;
-          drawPetal(cx, cy, petal, elapsed);
-        });
-
-        if (allDone && !bloomFinished) {
-          bloomFinished = true;
-          spawnPollenBurst(cx, cy, 95);
-          hud.classList.add('visible');
+          spawnPollenBurst(cx, groundY, 26);
         }
 
-        drawParticles(cx, cy);
+        const head = stemPoint(1, time);
+        drawGround(elapsed);
+        drawSeed(elapsed);
+        drawHeart(elapsed, time);
+        drawSpiralLights(elapsed, time, false);
+        drawStemAndLeaves(elapsed, time);
+        drawSpiralLights(elapsed, time, true);
+        drawBloomWave(elapsed, head);
+        drawHead(elapsed, time);
 
-        if (bloomFinished) {
+        if (elapsed >= STAGES.bloom[1] && !bloomFinished) {
+          bloomFinished = true;
+          nextFall = elapsed + 1.2;
+          spawnPollenBurst(head.x, head.y, 90, 210 * k);
+        }
+
+        if (!still) {
+          drawFallingPetals(elapsed);
+          drawParticles(head.x, head.y);
+        }
+        drawButterflies(elapsed, time);
+
+        if (elapsed >= STAGES.end) {
+          hud.classList.add('visible');
           ctx.save();
-          ctx.font = '500 16px system-ui, sans-serif';
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+          ctx.globalAlpha = clamp01(elapsed - STAGES.end);
+          ctx.font = '500 17px system-ui, sans-serif';
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
           ctx.shadowColor = currentTheme.glow;
           ctx.shadowBlur = 12;
           ctx.textAlign = 'center';
-          ctx.fillText('Para ti 🌹', cx, cy + Math.min(255, height * 0.37));
+          ctx.fillText('Para ti 🌹', cx, Math.min(height - 80, groundY + 48));
           ctx.restore();
         }
       }
