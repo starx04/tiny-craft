@@ -317,8 +317,9 @@
     <h2 id="finalTitulo"></h2>
     <p id="finalTexto"></p>
     <div>
-      <button class="btn suave" id="cambiarBtn">Cambiar flores</button>
-      <button class="btn" id="nuevoBtn">Hacer otro ramo</button>
+      <button class="btn suave" id="cambiarBtn" aria-label="Cambiar flores">Cambiar</button>
+      <button class="btn suave" id="nuevoBtn" aria-label="Hacer otro ramo">Otro ramo</button>
+      <button class="btn" id="descargarBtn" aria-label="Descargar el ramo como imagen">Descargar</button>
     </div>
   </section>
 
@@ -824,12 +825,12 @@
     }
 
     // ---------- Ramo ----------
-    function planearRamo() {
+    function planearRamo(ancho = width, alto = height) {
       const n = elegidas.length;
       const tipos = [...new Set(elegidas)];
       const azar = crearAzar(n * 13 + 5);
-      const libre = height - 80 - 200;
-      const radio = Math.max(50, Math.min(width * 0.4, libre / 3));
+      const libre = alto - 80 - 200;
+      const radio = Math.max(50, Math.min(ancho * 0.4, libre / 3));
 
       // Las grandes al centro; en el anillo se alternan los tipos para que se mezclen
       const cuantos = (tipo) => elegidas.filter((x) => x === tipo).length;
@@ -853,7 +854,7 @@
       const rAnillo = m ? Math.max([0, D, 0, D * 1.5][enCentro], D / (2 * Math.sin(Math.PI / Math.max(2, m)))) : 0;
       const R = n === 1 ? radio * 0.6 : radio / (rAnillo + 1);
       const extension = n === 1 ? radio * 0.62 : radio;
-      const cx = width / 2;
+      const cx = ancho / 2;
       const cy = 84 + Math.max(radio, (libre - radio * 3) / 2 + radio);
       const nudo = { x: cx, y: cy + radio * 1.6 };
 
@@ -921,30 +922,30 @@
       }
     }
 
-    function dibujarRamo(a, t) {
-      const { flores, ramas, nudo, cx, cy, extension: E, lazo, llegada } = ramo;
+    function dibujarRamo(g, plan, a, t) {
+      const { flores, ramas, nudo, cx, cy, extension: E, lazo, llegada } = plan;
       const cierre = rebote((a - llegada + 0.1) / 0.8);
       const atras = suave((a - 0.1) / 0.8);
-      ctx.save();
-      ctx.translate(nudo.x, nudo.y);
-      ctx.rotate(Math.sin(t * 0.8) * 0.012);
-      ctx.translate(-nudo.x, -nudo.y);
+      g.save();
+      g.translate(nudo.x, nudo.y);
+      g.rotate(Math.sin(t * 0.8) * 0.012);
+      g.translate(-nudo.x, -nudo.y);
 
       const hoja = (p, tono, puntos) => {
-        ctx.save();
-        ctx.translate(nudo.x, nudo.y);
-        ctx.scale(p, p);
-        ctx.translate(-nudo.x, -nudo.y);
-        ctx.beginPath();
-        ctx.moveTo(nudo.x, nudo.y);
-        for (const q of puntos) (q.length === 2 ? ctx.lineTo(...q) : ctx.quadraticCurveTo(...q));
-        ctx.closePath();
-        ctx.fillStyle = tono;
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(110,80,50,0.28)';
-        ctx.lineWidth = 1.2;
-        ctx.stroke();
-        ctx.restore();
+        g.save();
+        g.translate(nudo.x, nudo.y);
+        g.scale(p, p);
+        g.translate(-nudo.x, -nudo.y);
+        g.beginPath();
+        g.moveTo(nudo.x, nudo.y);
+        for (const q of puntos) (q.length === 2 ? g.lineTo(...q) : g.quadraticCurveTo(...q));
+        g.closePath();
+        g.fillStyle = tono;
+        g.fill();
+        g.strokeStyle = 'rgba(110,80,50,0.28)';
+        g.lineWidth = 1.2;
+        g.stroke();
+        g.restore();
       };
 
       // Papel de atrás
@@ -952,22 +953,22 @@
         hoja(atras, '#e3cfae', [[cx - E * 1.12, cy + E * 0.12], [cx - E * 0.62, cy - E * 0.42], [cx, cy - E * 0.2],
           [cx + E * 0.62, cy - E * 0.42], [cx + E * 1.12, cy + E * 0.12]]);
       }
-      for (const r of ramas) rama(ctx, r, nudo, suave((a - 0.3) / 1.1));
+      for (const r of ramas) rama(g, r, nudo, suave((a - 0.3) / 1.1));
 
       // Tallos y flores: llegan una por una desde la canasta
       const enCamino = flores.map((f, i) => suave((a - 0.5 - i * 0.17) / 0.9));
-      ctx.lineCap = 'round';
+      g.lineCap = 'round';
       flores.forEach((f, i) => {
         if (enCamino[i] < 1) return;
         const crece = suave((a - 1.4 - i * 0.17) / 0.4);
         const abajo = nudo.y + E * 0.42, xa = nudo.x - (f.x - cx) * 0.22;
-        ctx.strokeStyle = i % 2 ? '#4f7f3c' : '#5f9148';
-        ctx.lineWidth = Math.max(2.5, f.R * 0.09);
-        ctx.beginPath();
-        ctx.moveTo(f.x, f.y);
-        ctx.lineTo(mezcla(f.x, nudo.x, crece), mezcla(f.y, nudo.y, crece));
-        if (crece >= 1) ctx.lineTo(xa, abajo);
-        ctx.stroke();
+        g.strokeStyle = i % 2 ? '#4f7f3c' : '#5f9148';
+        g.lineWidth = Math.max(2.5, f.R * 0.09);
+        g.beginPath();
+        g.moveTo(f.x, f.y);
+        g.lineTo(mezcla(f.x, nudo.x, crece), mezcla(f.y, nudo.y, crece));
+        if (crece >= 1) g.lineTo(xa, abajo);
+        g.stroke();
       });
       flores.forEach((f, i) => {
         const p = enCamino[i];
@@ -975,9 +976,9 @@
         const vaiven = p < 1 ? 0 : Math.sin(t * 1.2 + i * 1.7) * 0.03;
         const x = mezcla(width / 2, f.x, p) + Math.sin(p * Math.PI) * (i % 2 ? 1 : -1) * width * 0.12;
         const y = mezcla(height + f.R, f.y, p);
-        ctx.fillStyle = 'rgba(20,30,20,0.2)';
-        if (p === 1) circulo(ctx, x + f.R * 0.04, y + f.R * 0.1, f.R * 0.8);
-        pintarFlor(ctx, f.tipo, x, y, f.R * (0.6 + 0.4 * p), f.giro + vaiven + (1 - p) * 3);
+        g.fillStyle = 'rgba(20,30,20,0.2)';
+        if (p === 1) circulo(g, x + f.R * 0.04, y + f.R * 0.1, f.R * 0.8);
+        pintarFlor(g, f.tipo, x, y, f.R * (0.6 + 0.4 * p), f.giro + vaiven + (1 - p) * 3);
       });
 
       // Papel de adelante y lazo
@@ -988,40 +989,106 @@
       }
       const l = rebote((a - llegada - 0.7) / 0.7);
       if (l > 0) {
-        const k = Math.max(26, ramo.extension * 0.3) * l;
-        ctx.save();
-        ctx.translate(nudo.x, nudo.y - k * 0.1);
-        ctx.fillStyle = lazo;
-        ctx.strokeStyle = 'rgba(0,0,0,0.25)';
-        ctx.lineWidth = 1.2;
+        const k = Math.max(26, plan.extension * 0.3) * l;
+        g.save();
+        g.translate(nudo.x, nudo.y - k * 0.1);
+        g.fillStyle = lazo;
+        g.strokeStyle = 'rgba(0,0,0,0.25)';
+        g.lineWidth = 1.2;
         for (const v of [-1, 1]) {
-          ctx.beginPath();                                       // cintas
-          ctx.moveTo(0, 0);
-          ctx.quadraticCurveTo(v * k * 0.7, k * 0.6, v * k * 0.55 + Math.sin(t * 1.3) * 2, k * 1.55);
-          ctx.lineTo(v * k * 0.32, k * 1.36);
-          ctx.lineTo(v * k * 0.14, k * 1.6);
-          ctx.quadraticCurveTo(v * k * 0.4, k * 0.7, 0, 0);
-          ctx.fill();
-          ctx.stroke();
-          ctx.beginPath();                                       // lazadas
-          ctx.moveTo(0, 0);
-          ctx.bezierCurveTo(v * k * 0.5, -k * 0.95, v * k * 1.5, -k * 0.65, v * k * 1.2, 0);
-          ctx.bezierCurveTo(v * k * 1.35, k * 0.5, v * k * 0.5, k * 0.45, 0, 0);
-          ctx.fill();
-          ctx.stroke();
-          ctx.fillStyle = 'rgba(0,0,0,0.2)';
-          ctx.beginPath();
-          ctx.ellipse(v * k * 0.8, -k * 0.1, k * 0.24, k * 0.13, v * 0.2, 0, TAU);
-          ctx.fill();
-          ctx.fillStyle = lazo;
+          g.beginPath();                                       // cintas
+          g.moveTo(0, 0);
+          g.quadraticCurveTo(v * k * 0.7, k * 0.6, v * k * 0.55 + Math.sin(t * 1.3) * 2, k * 1.55);
+          g.lineTo(v * k * 0.32, k * 1.36);
+          g.lineTo(v * k * 0.14, k * 1.6);
+          g.quadraticCurveTo(v * k * 0.4, k * 0.7, 0, 0);
+          g.fill();
+          g.stroke();
+          g.beginPath();                                       // lazadas
+          g.moveTo(0, 0);
+          g.bezierCurveTo(v * k * 0.5, -k * 0.95, v * k * 1.5, -k * 0.65, v * k * 1.2, 0);
+          g.bezierCurveTo(v * k * 1.35, k * 0.5, v * k * 0.5, k * 0.45, 0, 0);
+          g.fill();
+          g.stroke();
+          g.fillStyle = 'rgba(0,0,0,0.2)';
+          g.beginPath();
+          g.ellipse(v * k * 0.8, -k * 0.1, k * 0.24, k * 0.13, v * 0.2, 0, TAU);
+          g.fill();
+          g.fillStyle = lazo;
         }
-        ctx.beginPath();
-        ctx.ellipse(0, 0, k * 0.22, k * 0.26, 0, 0, TAU);
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
+        g.beginPath();
+        g.ellipse(0, 0, k * 0.22, k * 0.26, 0, 0, TAU);
+        g.fill();
+        g.stroke();
+        g.restore();
       }
-      ctx.restore();
+      g.restore();
+    }
+
+    // ---------- Descarga ----------
+    function partirTexto(g, texto, ancho) {
+      const lineas = [''];
+      for (const palabra of texto.split(' ')) {
+        const prueba = `${lineas.at(-1)} ${palabra}`.trim();
+        if (g.measureText(prueba).width > ancho) lineas.push(palabra);
+        else lineas[lineas.length - 1] = prueba;
+      }
+      return lineas;
+    }
+
+    function crearImagenRamo() {
+      const W = 1080, H = 1350;
+      const c = crearLienzo(W, H);
+      const g = c.getContext('2d');
+      const plan = planearRamo(W, 1180);
+      const subir = 90;
+
+      // Fondo: el invernadero recortado al centro y oscurecido
+      const f = escena.fondo;
+      const k = Math.max(W / f.width, H / f.height);
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(f, (W - f.width * k) / 2, (H - f.height * k) / 2, f.width * k, f.height * k);
+      const velo = g.createRadialGradient(W / 2, plan.cy + subir, 120, W / 2, plan.cy + subir, 900);
+      velo.addColorStop(0, 'rgba(14,38,30,0.5)');
+      velo.addColorStop(1, 'rgba(7,20,16,0.95)');
+      g.fillStyle = velo;
+      g.fillRect(0, 0, W, H);
+
+      g.save();
+      g.translate(0, subir);
+      dibujarRamo(g, plan, 99, 0);
+      g.restore();
+
+      const [titulo, texto] = textoRamo();
+      g.textAlign = 'center';
+      g.fillStyle = '#ffffff';
+      g.font = '600 40px system-ui, sans-serif';
+      const lineas = partirTexto(g, titulo, W - 140);
+      let y = 1190 - (lineas.length - 1) * 12;
+      for (const linea of lineas) {
+        g.fillText(linea, W / 2, y);
+        y += 48;
+      }
+      g.fillStyle = '#d3e4db';
+      g.font = '400 27px system-ui, sans-serif';
+      for (const linea of partirTexto(g, texto, W - 140)) {
+        g.fillText(linea, W / 2, y);
+        y += 36;
+      }
+      g.fillStyle = '#2dd4bf';
+      g.font = "34px 'Pirata One', serif";
+      g.fillText('< ax />', W / 2, H - 28);
+      return c;
+    }
+
+    function descargarRamo() {
+      crearImagenRamo().toBlob((blob) => {
+        const enlace = document.createElement('a');
+        enlace.href = URL.createObjectURL(blob);
+        enlace.download = 'mi-ramo.png';
+        enlace.click();
+        setTimeout(() => URL.revokeObjectURL(enlace.href), 10000);
+      }, 'image/png');
     }
 
     // ---------- Macetas ----------
@@ -1201,7 +1268,7 @@
         velo.addColorStop(1, `rgba(7,20,16,${0.93 * sale})`);
         ctx.fillStyle = velo;
         ctx.fillRect(0, 0, width, height);
-        dibujarRamo(a, t);
+        dibujarRamo(ctx, ramo, a, t);
 
         // Pétalos de las flores elegidas
         const lluvia = clamp01(a - ramo.fin);
@@ -1330,6 +1397,7 @@
     }
     $('cambiarBtn').addEventListener('click', () => volver(false));
     $('nuevoBtn').addEventListener('click', () => volver(true));
+    $('descargarBtn').addEventListener('click', descargarRamo);
 
     let esperaResize;
     window.addEventListener('resize', () => {
