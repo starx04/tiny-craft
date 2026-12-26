@@ -132,6 +132,12 @@
       color: #b8b0c4;
     }
 
+    /* Ventana con candado */
+    .detalle .vidrio { position: relative; }
+    .cerrado canvas { filter: blur(7px) saturate(0.45) brightness(0.55); transition: filter 0.6s ease; }
+    .cerrado.abierto canvas { filter: none; }
+    .cerrado .candado { position: absolute; inset: 0; margin: auto; }
+
     @media (prefers-reduced-motion: reduce) {
       .detalle { transition: none; }
     }
@@ -151,6 +157,7 @@
   </main>
 
   <script src="nav.js"></script>
+  <script src="candado.js"></script>
   <script>
     const TAU = Math.PI * 2;
     const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -165,8 +172,9 @@
 
     // ---------- Tarjetas ----------
     const galeria = document.getElementById('galeria');
-    const miniaturas = DETALLES.map(({ archivo, nombre, descripcion = '', flor = FLOR_BASE }, i) => {
+    const miniaturas = DETALLES.map(({ archivo, nombre, titulo: rotulo = nombre, descripcion = '', flor = FLOR_BASE, candado = false }, i) => {
       const li = document.createElement('li');
+      const cerrado = candado && !Candado.recordada(); // ya abierto en esta pestaña: enlace normal
       const enlace = document.createElement('a');
       const lienzo = document.createElement('canvas');
       const titulo = document.createElement('h2');
@@ -175,9 +183,19 @@
       enlace.href = archivo;
       enlace.style.setProperty('--halo', flor.halo);
       lienzo.setAttribute('aria-hidden', 'true');
-      titulo.textContent = nombre;
+      titulo.textContent = rotulo;
       texto.textContent = descripcion;
       enlace.append(lienzo, titulo, texto);
+      if (cerrado) {
+        const vidrio = document.createElement('div');
+        vidrio.className = 'vidrio';
+        lienzo.replaceWith(vidrio);
+        vidrio.append(lienzo, Candado.icono());
+        enlace.classList.add('cerrado');
+        enlace.setAttribute('aria-haspopup', 'dialog');
+        const mostrar = Candado.ventana(enlace, vidrio, () => { location.href = archivo; });
+        enlace.addEventListener('click', ev => { ev.preventDefault(); mostrar(); });
+      }
       li.append(enlace);
       galeria.append(li);
 

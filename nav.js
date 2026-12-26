@@ -7,6 +7,8 @@
 //           de atrás hacia adelante; forma: 'punta' o 'redonda'
 //   centro: [radio, color]
 //   halo:   color del resplandor en formato "r,g,b"
+// "titulo" es opcional: cambia el nombre solo en la portada
+// "candado: true" muestra la ventana cerrada y pide la clave (ver candado.js)
 const DETALLES = [
   {
     archivo: 'rosa.html', nombre: 'Rosa', icono: '🌹',
@@ -53,6 +55,31 @@ const DETALLES = [
         [12, 0.86, 0.12, '#cdeadd', '#ffffff', 'redonda']
       ],
       centro: [0.28, '#f5b81f'], halo: '110,231,183'
+    }
+  },
+  {
+    archivo: 'hielo.html', nombre: 'Flor de hielo', icono: '❄️',
+    descripcion: 'Despierta un lago congelado, con música',
+    flor: {
+      capas: [
+        [8, 1, 0.2, '#1e3a6e', '#bae6fd', 'punta'],
+        [8, 0.76, 0.17, '#3b6ea8', '#e0f2fe', 'punta'],
+        [6, 0.48, 0.13, '#7c6bb0', '#f0f9ff', 'punta']
+      ],
+      centro: [0.1, '#ffc9a3'], halo: '125,211,252'
+    }
+  },
+  {
+    archivo: 'sorpresa.html', nombre: 'Sorpresa', icono: '❤️', titulo: 'Sorpresa ❤️',
+    descripcion: 'Toca el candado, si crees que es para ti', candado: true,
+    flor: {
+      capas: [
+        [11, 1, 0.24, '#7a1f6b', '#ff7ab8', 'redonda'],
+        [10, 0.78, 0.21, '#b8327f', '#ffa3c4', 'redonda'],
+        [8, 0.54, 0.17, '#e0567a', '#ffc9a8', 'redonda'],
+        [6, 0.32, 0.12, '#ff8f6b', '#fff0dc', 'redonda']
+      ],
+      centro: [0.08, '#ffb13d'], halo: '255,122,184'
     }
   }
 ];
