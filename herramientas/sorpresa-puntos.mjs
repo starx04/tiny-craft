@@ -7,25 +7,26 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createCipheriv, pbkdf2Sync, randomBytes } from 'node:crypto';
 
-const FOTO = 'foto-sorpresa.png', SALIDA = 'sorpresa-cifrada.js', CLAVE = 'sorpresa-clave.txt';
+const FOTO = 'foto-sorpresa.jpeg', SALIDA = 'sorpresa-cifrada.js', CLAVE = 'sorpresa-clave.txt';
 const VUELTAS = 1000000; // igual que en candado.js: hace lento probar claves
-const GIRO = 22 * Math.PI / 180; // endereza un poco el rostro
+const GIRO = 9 * Math.PI / 180; // endereza un poco el rostro
 
 // Zonas en píxeles de la foto original
-const DENTRO = [ // rostro y cuello: entra todo
-  [[70, 5], [215, 5], [292, 62], [330, 105], [372, 165], [392, 215], [412, 280], [408, 325], [440, 365], [490, 392],
-   [462, 430], [455, 452], [330, 462], [250, 400], [180, 365], [130, 280], [95, 190]],
-  [[330, 462], [455, 452], [462, 430], [490, 392], [560, 405], [642, 395], [642, 640], [330, 640]] // ropa
+const MARCO = { x0: 200, x1: 850, y1: 650 }; // lo de afuera (cabecera de la cama, brazos) no entra
+const PIEL = [[298, 0], [540, 0], [572, 80], [596, 160], [612, 248], [624, 310], [616, 345], [628, 420], [645, 470], [690, 560],
+  [742, 730], [690, 801], [635, 801], [560, 650], [490, 570], [432, 455], [450, 400], [436, 384], [380, 348], [340, 304], [316, 248], [296, 168], [288, 80]];
+const PELO = [ // [polígono, luz máxima]
+  [[[240, 0], [298, 0], [288, 80], [296, 168], [316, 248], [340, 304], [380, 348], [436, 384], [450, 400], [440, 445], [395, 462],
+    [402, 540], [428, 801], [266, 801], [275, 600], [283, 475], [258, 470], [250, 380], [238, 250], [228, 130]], 0.45],
+  [[[540, 0], [635, 0], [680, 90], [706, 200], [732, 330], [764, 430], [800, 490], [830, 560], [855, 650], [888, 801], [850, 801],
+    [800, 650], [750, 560], [690, 490], [650, 462], [628, 420], [616, 345], [624, 310], [612, 248], [596, 160], [572, 80]], 0.45]
 ];
-const PELO = [ // mechones que el umbral de luz no detecta: [polígono, luz máxima]
-  [[[205, 4], [262, 0], [300, 30], [338, 82], [378, 140], [440, 205], [475, 255], [440, 310], [412, 280], [392, 215], [372, 165], [330, 105], [292, 62]], 0.6],
-  [[[4, 4], [95, 4], [80, 90], [95, 190], [130, 280], [180, 365], [250, 400], [330, 462], [330, 640], [205, 640], [170, 520], [90, 400], [4, 310]], 0.42]
-];
-const FUERA = [[[318, 0], [646, 0], [646, 312], [560, 285], [470, 178], [420, 165], [372, 120], [335, 75]]];
+const ROPA = [[60, 801], [100, 610], [180, 508], [250, 474], [395, 455], [432, 455], [645, 465], [700, 470], [762, 425], [830, 432], [900, 470], [1000, 640], [1079, 720], [1079, 801]];
 const DETALLE = [ // [x, y, radio x, radio y, ángulo, separación, tipo]
-  [170, 180, 44, 27, -0.55, 2.1, 'ojo'], [281, 97, 38, 25, -0.6, 2.1, 'ojo'],
-  [150, 128, 58, 20, -0.5, 2.6, 'ceja'], [252, 58, 44, 18, -0.62, 2.6, 'ceja'],
-  [346, 256, 52, 32, -0.62, 2.3, 'boca'], [305, 200, 44, 34, -0.5, 2.9, 'nariz']
+  [368, 180, 50, 20, -0.4, 2.1, 'ojo'], [532, 123, 48, 20, -0.32, 2.1, 'ojo'],
+  [346, 120, 54, 19, -0.25, 2.6, 'ceja'], [512, 66, 58, 21, -0.35, 2.6, 'ceja'],
+  [506, 312, 78, 36, -0.35, 2.3, 'boca'], [484, 254, 54, 28, -0.3, 2.9, 'nariz'],
+  [342, 311, 15, 19, 0, 2.3, 'arete']
 ];
 // Una paleta por zona, de sombra a luz
 const PALETAS = Object.fromEntries(Object.entries({
@@ -63,12 +64,11 @@ const enPoligono = (p, x, y) => {
   return si;
 };
 const zona = (x, y) => {
-  if (enPoligono(DENTRO[0], x, y)) return base[(y | 0) * W + (x | 0)] < 0.24 ? 'pelo' : 'piel';
-  const oscuro = borrosa[(y | 0) * W + (x | 0)] < 0.3 && base[(y | 0) * W + (x | 0)] < 0.34;
-  if (enPoligono(DENTRO[1], x, y)) return oscuro ? 'pelo' : 'ropa';
-  if (PELO.some(([p, max]) => enPoligono(p, x, y) && base[(y | 0) * W + (x | 0)] < max)) return 'pelo';
-  if (FUERA.some(p => enPoligono(p, x, y))) return null;
-  return oscuro ? 'pelo' : null;
+  const luzAqui = base[(y | 0) * W + (x | 0)];
+  if (enPoligono(PIEL, x, y)) return luzAqui < 0.24 && detalle(x, y)?.tipo !== 'boca' ? 'pelo' : 'piel';
+  if (PELO.some(([p, max]) => enPoligono(p, x, y) && luzAqui < max)) return 'pelo';
+  if (enPoligono(ROPA, x, y)) return luzAqui < 0.3 ? 'pelo' : 'ropa';
+  return detalle(x, y)?.tipo === 'arete' ? 'pelo' : null;
 };
 const detalle = (x, y) => {
   for (const [cx, cy, rx, ry, a, sep, tipo] of DETALLE) {
@@ -82,10 +82,10 @@ const detalle = (x, y) => {
 const SEP = { piel: 3.2, pelo: 4.7, ropa: 5.6 };
 const celda = 6, cols = Math.ceil(W / celda), rejilla = new Map(), puntos = [];
 for (let intento = 0; intento < 900000; intento++) {
-  const x = 5 + azar() * (W - 10), y = 5 + azar() * (H - 10), z = zona(x, y);
+  const x = MARCO.x0 + azar() * (MARCO.x1 - MARCO.x0), y = 5 + azar() * (MARCO.y1 - 5), z = zona(x, y);
   if (!z) continue;
   // Los bordes de la foto se deshacen en pétalos sueltos
-  const orilla = Math.min(suave(0, 60, x), suave(0, 120, H - y), suave(0, 110, W - x), suave(-8, 30, y));
+  const orilla = Math.min(suave(0, 80, x - MARCO.x0), suave(0, 120, MARCO.y1 - y), suave(0, 110, MARCO.x1 - x), suave(-8, 30, y));
   if (azar() > 0.0008 + orilla ** 1.5 && puntos.length > 0) continue;
   const d = z === 'ropa' ? null : detalle(x, y);
   const sep = (d ? d.sep : SEP[z]) * (1 + (1 - orilla) * 1.6);
@@ -100,16 +100,17 @@ for (let intento = 0; intento < 900000; intento++) {
   const ruido = azar() - 0.5;
   let l = base[i] * 0.6 + local[i] * 0.4 + (base[i] - borrosa[i]) * 0.5, color;
   if (d?.tipo === 'ojo') {
-    // Párpado como piel; pestañas e iris oscuros; el blanco del ojo es lo claro y poco rojizo
+    // Ojos cerrados: párpado como piel y pestañas oscuras
     color = teñir('piel', fijar(suave(0.1, 1.02, l) + ruido * 0.02));
-    const oscuro = suave(0.42, 0.14, base[i]), blanco = suave(0, -0.05, tono(i)) * suave(0.3, 0.48, base[i]);
+    const oscuro = suave(0.42, 0.14, base[i]);
     color = color.map((v, c) => v + ([38, 16, 44][c] - v) * oscuro * 0.92);
-    color = color.map((v, c) => v + ([250, 232, 226][c] - v) * blanco * 0.8);
+  } else if (d?.tipo === 'arete' && base[i] > 0.3) {
+    color = [255, 214, 130].map(v => v * (0.6 + 0.6 * base[i]));
   } else if (z === 'piel') {
     l = fijar(suave(0.1, 1.02, l) + ruido * 0.045);
     color = teñir('piel', l);
     if (d?.tipo === 'boca') { // solo donde la foto es roja
-      const labio = teñir('boca', fijar(l * 0.95 + 0.06)), k = suave(0.07, 0.18, tono(i));
+      const labio = teñir('boca', fijar(l * 0.95 + 0.06)), k = suave(0.1, 0.22, tono(i));
       color = color.map((v, c) => v + (labio[c] - v) * k);
     }
   } else if (z === 'pelo') {
@@ -131,17 +132,17 @@ function tono(i) {
 
 // Corona de flores: remata la cabeza, que en la foto sale cortada
 const CORONA = [[255, 120, 160], [255, 196, 214], [186, 120, 255], [255, 176, 110], [120, 150, 255], [255, 240, 225]];
-for (let fila = 0; fila < 3; fila++) for (let i = 0, n = 25 - fila * 3; i <= n; i++) {
+for (let fila = 0; fila < 3; fila++) for (let i = 0, n = 31 - fila * 3; i <= n; i++) {
   const u = i / n, sep = 11 + azar() * 8 - fila * 1.5;
   puntos.push({
-    x: -4 + u * 312 + (azar() - 0.5) * 8,
-    y: 14 + u ** 3 * 34 - Math.sin(Math.PI * u) * (20 + fila * 18) - fila * 3 + (azar() - 0.5) * 9,
+    x: 232 + u * 410 + (azar() - 0.5) * 8,
+    y: 16 - Math.sin(Math.PI * u) * (26 + fila * 19) - fila * 3 + (azar() - 0.5) * 9,
     sep, color: CORONA[(azar() * CORONA.length) | 0], tipo: 2
   });
 }
 
 // Gira, centra en el rostro y normaliza a una altura de 1
-const cx = 245, cy = 205, c = Math.cos(GIRO), s = Math.sin(GIRO);
+const cx = 455, cy = 205, c = Math.cos(GIRO), s = Math.sin(GIRO);
 for (const p of puntos) { const dx = p.x - cx, dy = p.y - cy; p.X = dx * c - dy * s; p.Y = dx * s + dy * c; }
 const xs = puntos.map(p => p.X), ys = puntos.map(p => p.Y);
 const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], escala = y1 - y0;
