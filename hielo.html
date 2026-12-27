@@ -244,7 +244,7 @@
 
     // ---------- Música ----------
     const musica = {
-      player: null, listo: false, fallo: false, alSonar: null,
+      player: null, listo: false, fallo: false, pedida: false, alSonar: null,
 
       preparar() {
         // Abierta con doble clic (file://) YouTube rechaza el reproductor
@@ -254,7 +254,11 @@
             width: 200, height: 200, videoId: CANCION.video,
             playerVars: { playsinline: 1, rel: 0, start: CANCION.inicio, origin: location.origin },
             events: {
-              onReady: () => { this.listo = true; this.player.setVolume(CANCION.volumen); },
+              onReady: () => {
+                this.listo = true;
+                this.player.setVolume(CANCION.volumen);
+                if (this.pedida) this.arrancar(); // pulsaron el botón antes de que YouTube cargara
+              },
               onError: () => this.fallar(),
               onStateChange: ({ data }) => {
                 if (data === YT.PlayerState.PLAYING) { this.alSonar?.(); this.mostrar(true); }
@@ -289,13 +293,21 @@
 
       // Se resuelve cuando la canción suena, o a los 3 s si tarda demasiado
       sonar() {
-        if (this.fallo || !this.listo) return Promise.resolve();
-        $('musica').classList.remove('oculto');
+        if (this.fallo) return Promise.resolve();
+        this.pedida = true;
         return new Promise(resolver => {
           this.alSonar = resolver;
           setTimeout(resolver, 3000);
-          this.player.playVideo();
+          if (this.listo) this.arrancar();
         });
+      },
+
+      arrancar() {
+        $('musica').classList.remove('oculto');
+        // Si el navegador bloquea el inicio automático, queda el botón para ponerla a mano
+        pausa.textContent = 'Poner música';
+        pausa.classList.remove('oculto');
+        this.player.playVideo();
       },
 
       alternar() {
